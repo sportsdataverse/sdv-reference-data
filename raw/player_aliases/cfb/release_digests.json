@@ -9,8 +9,8 @@
  "cfb_players_crosswalk_2023.parquet": "sha256:96ab2b717f1168d0f8cd2203d1e3b16db61ab349fc82e01bff514ca200d2dbf0",
  "cfb_players_crosswalk_2024.parquet": "sha256:f09fed20db610f6798d7b15070b1bf88728875c1f63d29381bab317ae7a9def5",
  "cfb_players_crosswalk_2025.parquet": "sha256:abafec51b0e85a909779f078a5cc651b428a16eee1d26a1cb6bc64657af3adfa",
- "cfb_players_crosswalk_2026.parquet": "sha256:f16a3418f3f9b7ff9283022de17983ceb4f8743025deff43d8e196fc442f69c8",
- "cfb_rosters_crosswalk_2026.parquet": "sha256:2359c16ad5ad5bab23902e2840a833fa9de41d17dc773b6663e864c49e9ec2b0",
+ "cfb_players_crosswalk_2026.parquet": "sha256:8b9e806a368d8d92061148a697adf913d9d0ffbcfddee3746249f8f5952f5866",
+ "cfb_rosters_crosswalk_2026.parquet": "sha256:6c6d4e5b30b5224bcd28e78c95be0c7fb1d8939f8999c1603e8c25d0ed793d1e",
  "player_box_2016.parquet": "sha256:ece93c75db22400a6ba1d58388bee364fd78a778538fa87846d8902198eef87e",
  "player_box_2017.parquet": "sha256:983693593fc8b3307d6968527505b2c5d0803eb062dd4f047a7b86575c0c0acb",
  "player_box_2018.parquet": "sha256:ddc1b8f5cdb0b67e36db6c816b5057110fa2c0488195c235071da1e1fe0c568c",
@@ -21,5 +21,5 @@
  "player_box_2023.parquet": "sha256:f4cff89a296c1c55ec18af65d4dc6d8bd7bbeb48ceac4b7c4fd6f328727ff95a",
  "player_box_2024.parquet": "sha256:bb1a274fc97796555595a867b8827617e1d6d85118c591180d23a5e52cc1f187",
  "player_box_2025.parquet": "sha256:815293ae94f09864e08a2792fcbbe4ce01802dc7cb6f66d09ad8d52ac1f47d71",
- "player_box_2026.parquet": "sha256:0cff3e87748feec18f21e4317df2c58379be149c44d13a63c2c48ffb0413317e"
+ "player_box_2026.parquet": "sha256:963a3aec0c5a011879591a069150ca34041c7e9fe07fb7c064524f7e9d45b9f4"
 }
