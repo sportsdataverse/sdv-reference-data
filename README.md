@@ -19,6 +19,7 @@ Season-by-season reference data for SportsDataverse leagues. For each league it 
 | College softball | 1982–2026 (2026 derived: see CONTRACT.md) | `ncaa_softball_groups` |
 | Provider team ids and names (Fox, Yahoo, CBS, 247Sports, On3, KenPom, Torvik, NCAA, NBA / WNBA Stats, MLB, NHL, CFBD) keyed on the ESPN team id, NFL / CFB / NBA / WNBA / MBB / WBB / MLB / NHL | by source (CONTRACT.md) | `{league}_team_aliases` in `{league}_groups` |
 | MLB park dimensions (venue × season) | 2001–2026 | `mlb_parks` |
+| ESPN venues: location, elevation, time zone (one row per venue; MBB/WBB so far) | 2002–2027 | `venues` |
 | NCAA school ↔ ESPN team, men's / women's college basketball | 2009-10–2025-26 | `mbb_crosswalk`, `wbb_crosswalk` |
 | ESPN team-season ↔ provider team ids (CFBD, Fox, Yahoo, CBS, 247Sports, On3), college football | 1869–2026 | `cfb_crosswalk` (`cfb_espn_team_crosswalk`) |
 | NCAA school ↔ ESPN team, D-I college baseball | 2010–2026 | `ncaa_baseball_crosswalk` |
@@ -37,6 +38,9 @@ Tags are releases of [sportsdataverse-data](https://github.com/sportsdataverse/s
   `{league}_player_aliases_unmatched.csv` and the per-season match rates `{league}_player_aliases_rates.csv`
 
 `mlb_parks` holds `mlb_park_dimensions`: each MLB venue's fence distances, capacity, turf, roof and location by season.
+`venues` holds `espn_venues`: every ESPN venue a covered league played at, with its latitude/longitude (the building's
+Wikidata point where one matches, else its city's), ground elevation (USGS 3DEP), IANA time zone and the leagues and
+seasons it hosted.
 `{mbb,wbb}_crosswalk` hold the stats.ncaa.org ↔ ESPN team crosswalk, keyed on the NCAA school (CONTRACT.md).
 `cfb_crosswalk` gets `cfb_espn_team_crosswalk`: one row per ESPN team-season with each provider's team id that season, read
 off `cfb_team_aliases`' season windows.

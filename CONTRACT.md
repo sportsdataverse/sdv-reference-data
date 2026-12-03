@@ -411,3 +411,36 @@ The baseball crosswalk's build, contract and file layout (`ncaa_softball_espn_te
 football/basketball). Built by `sdv_reference/crosswalks/ncaa_softball.py`. `ncaa_season_team_id` is null: the
 softball source has no per-season team id. New names are resolved by `curated/ncaa_softball_espn_aliases.csv`, which
 also picks the id with games where ESPN lists a school twice (Clemson, Le Moyne, Wofford).
+
+# Contract: `espn_venues` (tag `venues`)
+
+One row per ESPN venue id: every venue a game in a covered league's ESPN schedule was played at, and every venue a
+team in those schedules called home. ESPN venue ids are one id space across ESPN's sports, so the table is shared by
+every league; `leagues` says which leagues used the venue. Covered so far: `mbb`, `wbb` (schedule seasons 2002 on).
+Built by `sdv_reference/venues/espn.py`; `sdv_reference.venues.espn.validate()` enforces this contract.
+
+A schedule row whose own venue is missing (about 12% of MBB games before 2015, nearly every WBB game before 2010)
+counts toward its home team's venue unless the game is at a neutral site; a neutral-site game with no venue is not
+counted anywhere.
+
+| column | type | |
+|---|---|---|
+| venue_id | Utf8 | ESPN venue id (`venue.id` in ESPN schedules and game summaries; the schedules' `home_venue_id` / `away_venue_id`) |
+| venue_name | Utf8 | the newest name ESPN used for it in a schedule (or its core API name when no schedule names it) |
+| city, state | Utf8 | ESPN's, modal over the venue's games; `state` is a US/Canadian postal code or a country name abroad; two ESPN city strings are corrected in `curated/espn_venue_overrides.csv` |
+| country | Utf8 | ISO 3166 alpha-2 (`US`, `PR`, `VI`, `CA`, `BS`, ...) |
+| latitude, longitude | Float64 | decimal degrees, from `geo_source` |
+| geo_source | Utf8 | `curated_venue` (a pin in `curated/espn_venue_overrides.csv`), `wikidata` (the building: its Wikidata item, matched on one of the venue's ESPN names within 40 km of its city), `census_place` / `census_cousub` (the city's 2024 US Census Gazetteer internal point), `curated_place` (`curated/espn_venue_places.csv`: abroad, and towns the Gazetteer doesn't name) |
+| wikidata_id | Utf8 | the matched item (`Q...`) when `geo_source` is `wikidata` |
+| elevation_m | Float64 | metres above sea level at the point |
+| elev_source | Utf8 | `usgs_epqs` (USGS 3DEP Elevation Point Query Service) or `curated` (abroad, where 3DEP has no data) |
+| tz | Utf8 | IANA time zone at the point (`America/Denver`, `America/Indiana/Indianapolis`, `Pacific/Honolulu`) |
+| indoor | Boolean | ESPN's flag, newest season |
+| leagues | Utf8 | comma-separated leagues whose schedules name the venue (`mbb,wbb`) |
+| first_season, last_season | Int32 | league season keys (ending year for `mbb`/`wbb`) of the first and last schedule naming the venue |
+| n_games | Int32 | games played there, over every covered league and season |
+| n_neutral_games | Int32 | of which ESPN marks neutral-site |
+| notes | Utf8 | the curated row's note when `geo_source` is curated, else null |
+
+Invariants: `venue_id` unique; every venue with `n_games > 0` has a location, an elevation, a time zone and a
+country; `elevation_m` between -30 and 3,000; `geo_source` one of the five values.
