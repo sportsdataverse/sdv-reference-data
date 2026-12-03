@@ -1,0 +1,42 @@
+city,state,country,latitude,longitude,elevation_m,note
+Lethbridge,AB,CA,49.69,-112.83,910,Lethbridge Alberta city centre
+Vancouver,BC,CA,49.28,-123.12,10,Vancouver downtown waterfront
+Victoria,BC,CA,48.46,-123.31,55,University of Victoria campus (CARSA)
+Nassau,Bahamas,BS,25.06,-77.34,5,New Providence coast
+Bimini,Bahamas,BS,25.73,-79.27,3,Bimini islands
+George Town,Cayman Islands,KY,19.29,-81.38,3,Grand Cayman
+Shanghai,China,CN,31.23,121.47,5,Shanghai city centre
+London,England,GB,51.52,-0.01,10,East London (Stratford / Greenwich peninsula)
+Paris,France,FR,48.86,2.35,40,Paris city centre
+Freeport,GB,BS,26.53,-78.70,3,Freeport Grand Bahama (ESPN state code GB = Grand Bahama)
+Ramstein,Germany,DE,49.44,7.60,240,Ramstein Air Base
+Dublin,Ireland,IE,53.29,-6.37,90,National Basketball Arena is in Tallaght (south Dublin)
+Rome,Italy,IT,41.83,12.47,35,Palazzo dello Sport is in EUR district
+Montego Bay,Jamaica,JM,18.47,-77.92,5,Montego Bay coast
+Cancun,Mexico,MX,21.16,-86.85,10,Cancun (Riviera Maya coast)
+Puerto Vallarta,Mexico,MX,20.65,-105.23,10,Puerto Vallarta coast
+Moncton,NB,CA,46.09,-64.78,20,Moncton New Brunswick
+Belfast,Northern Ireland,GB,54.60,-5.92,5,Belfast harbour / Titanic Quarter
+Toronto,ON,CA,43.65,-79.38,85,Toronto downtown
+Chatham,ON,CA,42.40,-82.19,180,Chatham-Kent Ontario
+Charlottetown,PE,CA,46.24,-63.13,15,Charlottetown PEI
+Laval,PQ,CA,45.57,-73.72,35,Laval Quebec (ESPN state code PQ = Quebec)
+St. Thomas,Virgin Islands,VI,18.34,-64.97,10,University of the Virgin Islands St. Thomas campus
+Saint Thomas,Virgin Islands,VI,18.34,-64.97,10,University of the Virgin Islands St. Thomas campus
+Charlotte Amalie,Virgin Islands,VI,18.34,-64.93,10,Charlotte Amalie St. Thomas
+University Park,PA,US,40.81,-77.86,,Penn State campus (not a Census place); elevation from EPQS
+Amherst,MA,US,42.39,-72.53,,UMass campus (Census lists Amherst Town city / Amherst Center CDP); elevation from EPQS
+Chestnut Hill,MA,US,42.34,-71.17,,Boston College campus (village of Newton); elevation from EPQS
+Uncasville,CT,US,41.49,-72.09,,Mohegan Sun (village in Montville); elevation from EPQS
+Riverdale,NY,US,40.89,-73.90,,Manhattan College (Bronx neighborhood); elevation from EPQS
+South Easton,MA,US,42.06,-71.08,,Stonehill College; elevation from EPQS
+Normal,AL,US,34.78,-86.57,,Alabama A&M campus; elevation from EPQS
+South Orange,NJ,US,40.74,-74.25,,Seton Hall campus; elevation from EPQS
+Northridge,CA,US,34.24,-118.53,,CSUN campus (Los Angeles neighborhood); elevation from EPQS
+Pearl Harbor,HI,US,21.35,-157.95,,Joint Base Pearl Harbor-Hickam; elevation from EPQS
+Lorman,MS,US,31.87,-91.14,,Alcorn State campus; elevation from EPQS
+Anchorage,AK,US,61.19,-149.82,,UAA campus; Census municipality internal point (61.17 -149.28) sits in the Chugach foothills; elevation from EPQS
+Reno,NV,US,39.54,-119.81,,UNR / downtown Reno; Census place internal point (39.5x -119.8x hills) sits ~130 m high; elevation from EPQS
+Las Vegas,NV,US,36.11,-115.16,,UNLV / Strip area (most Las Vegas venues are in Paradise); city internal point is NW valley ~90 m high; elevation from EPQS
+Tucson,AZ,US,32.23,-110.95,,University of Arizona; city internal point ~80 m high; elevation from EPQS
+San Francisco,CA,US,37.77,-122.43,,SF city (Census place internal point lies offshore -> EPQS -42 m); elevation from EPQS

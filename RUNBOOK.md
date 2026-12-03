@@ -2,7 +2,8 @@
 
 `scripts/run_pipeline.sh [league ...]` runs every stage in order (all leagues when none are named).
 A "league" here is any name `sdv_reference.build.available()` lists: the ten leagues, plus `mlb_parks`
-(`sdv_reference/parks/mlb.py`, published to its own tag `mlb_parks`, not `{league}_groups`) and `mbb_crosswalk` /
+(`sdv_reference/parks/mlb.py`, published to its own tag `mlb_parks`, not `{league}_groups`), `espn_venues`
+(`sdv_reference/venues/espn.py`, published to the tag `venues`) and `mbb_crosswalk` /
 `wbb_crosswalk` / `cfb_crosswalk` (`sdv_reference/crosswalks/`, tags of the same names; `cfb_crosswalk` uploads only its
 own `cfb_espn_team_crosswalk.*` beside cfbfastR-cfb-data's assets; stage 30 also republishes one whenever its league
 changed, since its conference columns come from the league's groups).
@@ -70,6 +71,7 @@ The same computation predicted every measured "after" figure exactly.
 | ncaa_baseball | baseballr-data `ncaa_team_lookup.parquet` (local) | 0 | 0 |
 | ncaa_softball | softballR-data `ncaa_team_info.RDS` (local, Rscript); ESPN core college-softball tree, 2026+ (cross-check only) | 0 | 24 (ESPN, 2026) |
 | mlb_parks | MLB Stats API `venues` with fieldInfo, one call per season 2001+ (http, no proxy) | n/a (new) | 2 (2025-26); a first fetch is 26 |
+| espn_venues | the ESPN schedule releases (one parquet per league-season, refresh window), ESPN core venue API for unnamed ids, Census Gazetteer (only cities not tried before), Wikidata (only when missing or `SDV_REF_VENUES_WIKIDATA=1`), USGS EPQS (only new points, 8 at a time) | n/a (new) | 4 schedule files + a few lookups; a first fetch is 52 files, ~650 EPQS points (~20 min) |
 | **all** | | **666**, 242 of them ESPN; new seasons need code edits in 5 leagues | **657** (mlb_parks 2), 641 of them ESPN; new seasons arrive by themselves |
 
 Verified 2026-09-27:

@@ -1,0 +1,8 @@
+venue_id,city,state,country,latitude,longitude,elevation_m,note
+1880,Houston,TX,US,29.6847,-95.4107,,"Reliant (now NRG) Stadium, Houston; ESPN gives no city"
+1943,Lahaina,,,,,,"ESPN gives the island (Maui), not the town"
+2014,,,,39.01,-104.88,,Clune Arena is in the USAF Academy cadet area; ESPN's city (Colorado Springs) is ~250 m lower
+3888,Indianapolis,IN,US,39.7639,-86.1636,,"RCA Dome, Indianapolis (demolished 2008); ESPN gives no city"
+4540,Pyeongtaek,Gyeonggi,KR,36.963,127.031,15,"Camp Humphreys (USAG Humphreys), South Korea: the 2013 Armed Forces Classic; ESPN gives no city"
+4586,Road Town,Tortola,VG,18.43,-64.62,10,"Tortola Sports Club, British Virgin Islands; ESPN gives no city"
+5322,Savannah,,,,,,ESPN's city string for this venue is not a town

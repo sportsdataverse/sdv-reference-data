@@ -1,0 +1,109 @@
+"""espn_venues: offline, from raw/espn_venues/ + curated/, checked against known venue elevations and time zones."""
+
+from functools import cache
+
+import polars as pl
+
+from sdv_reference import build as builder
+from sdv_reference.leagues.mlb import read_json_gz
+from sdv_reference.venues import espn
+
+LARAMIE, CLUNE, PIT, MAGNESS = "2053", "2014", "2024", "444"
+
+
+@cache
+def table() -> pl.DataFrame:
+    return espn.build()
+
+
+def venue(venue_id: str) -> dict:
+    t = table().filter(pl.col("venue_id") == venue_id)
+    assert t.height == 1, venue_id
+    return t.row(0, named=True)
+
+
+def test_registered():
+    assert "espn_venues" in builder.available()
+    assert builder.module("espn_venues") is espn
+
+
+def test_contract():
+    t = table()
+    assert espn.validate(t) == []
+    assert dict(t.schema) == espn.SCHEMA
+    hosted = t.filter(pl.col("n_games") > 0)
+    assert hosted.height > 800
+    assert set(t["leagues"].str.split(",").explode().unique()) == {"mbb", "wbb"}
+    assert t["first_season"].min() <= 2002
+
+
+def test_every_game_with_a_site_is_counted():
+    """n_games sums to the schedules' games that have a venue or a (non-neutral) home venue."""
+    sched = read_json_gz(espn.RAW / "schedule_venues.json.gz")
+    want = sum(
+        g[-1]
+        for lg in sched.values()
+        for ss in lg.values()
+        for g in ss["games"]
+        if g[0] or (g[1] and not g[2])
+    )
+    assert table()["n_games"].sum() == want
+
+
+def test_known_elevations():
+    # Arena-Auditorium (Laramie ~2,180 m), The Pit (Albuquerque ~1,500-1,600 m), Magness Arena (Denver ~1,600 m)
+    assert 2100 < venue(LARAMIE)["elevation_m"] < 2300
+    assert 1480 < venue(PIT)["elevation_m"] < 1650
+    assert 1550 < venue(MAGNESS)["elevation_m"] < 1700
+    # Clune Arena is pinned to the Academy, which sits ~250 m above ESPN's city (Colorado Springs, ~1,840 m)
+    c = venue(CLUNE)
+    assert c["geo_source"] == "curated_venue" and c["elevation_m"] > 2100
+    # New Orleans arenas sit at or just below sea level
+    nola = table().filter((pl.col("city") == "New Orleans") & (pl.col("n_games") > 0))
+    assert nola.height >= 3 and nola["elevation_m"].max() < 20
+
+
+def test_time_zones_follow_the_point():
+    t = table().filter(pl.col("n_games") > 0)
+    tz = lambda city, state: set(
+        t.filter((pl.col("city") == city) & (pl.col("state") == state))["tz"]
+    )  # noqa: E731
+    assert tz("Honolulu", "HI") == {"Pacific/Honolulu"}
+    assert tz("West Lafayette", "IN") == {"America/Indiana/Indianapolis"}
+    assert tz("Laramie", "WY") == {"America/Denver"}
+    assert tz("Pensacola", "FL") <= {
+        "America/Chicago"
+    }  # the Florida panhandle is Central
+    assert tz("Tallahassee", "FL") == {"America/New_York"}
+
+
+def test_wikidata_matches_are_near_their_city():
+    """A matched building is within MATCH_KM of its city's point (the curated place where there is one, else the
+    Census point, as the build uses): never a namesake in another state."""
+    points = {k: (v[1], v[2]) for k, v in read_json_gz(espn.RAW / "census_places.json.gz").items() if v}
+    for r in pl.read_csv(espn.PLACES, infer_schema_length=0).iter_rows(named=True):
+        points[f"{r['city']}|{r['state']}"] = (float(r["latitude"]), float(r["longitude"]))
+    wd = table().filter(pl.col("geo_source") == "wikidata")
+    assert wd.height > 300
+    far = []
+    for r in wd.iter_rows(named=True):
+        hit = points.get(f"{r['city']}|{r['state']}")
+        assert hit, (r["venue_id"], r["city"], r["state"])
+        km = espn.haversine_km(*hit, r["latitude"], r["longitude"])
+        if km > espn.MATCH_KM:
+            far.append((r["venue_id"], r["venue_name"], round(km)))
+    assert far == []
+
+
+def test_name_folding():
+    assert espn.norm_venue("The Pit") == "pit"
+    assert espn.norm_venue("Arena-Auditorium") == "arena auditorium"
+    assert espn.norm_venue("Gallagher-Iba Arena") == espn.norm_venue(
+        "Gallagher Iba Arena"
+    )
+    assert (
+        espn.norm_venue("Bud Walton Arena & Fieldhouse")
+        == "bud walton arena and fieldhouse"
+    )
+    assert espn.norm_place("St. Louis") == "saint louis"
+    assert espn.norm_place("Ft. Worth") == "fort worth"
