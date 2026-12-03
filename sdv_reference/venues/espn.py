@@ -263,8 +263,10 @@ def _fetch_core(sched: dict, core: dict) -> None:
                 f"https://sports.core.api.espn.com/v2/sports/{LEAGUES[league][2]}/venues/{vid}",
                 pause=0.5,
             )
-        except requests.HTTPError:
-            js = {}
+        except requests.HTTPError as e:
+            if e.response is None or e.response.status_code != 404:
+                raise  # a transient failure must not be cached as a venue with no name or city
+            js = {}  # ESPN has no record for this id
         addr = js.get("address") or {}
         core[vid] = {
             "name": js.get("fullName"),
