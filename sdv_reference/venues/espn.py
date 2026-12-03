@@ -418,8 +418,10 @@ def fetch() -> None:
     write_json_gz(p, sched)
     p = RAW / "espn_core_venues.json.gz"
     core = read_json_gz(p) if p.exists() else {}
-    _fetch_core(sched, core)
-    write_json_gz(p, core)
+    try:
+        _fetch_core(sched, core)
+    finally:  # keep the lookups that succeeded; a failed id is never added, so the next fetch retries it
+        write_json_gz(p, core)
     base = venue_base(sched, core)
     cities = {
         (c, s) for c, s in base.select("city", "state").unique().iter_rows() if c and s
