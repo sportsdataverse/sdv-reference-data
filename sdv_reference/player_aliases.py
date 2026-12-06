@@ -833,10 +833,25 @@ def build(
         .sort(list(UNMATCHED), nulls_last=True)
     )  # fmt: skip
     def counts(total: pl.DataFrame, matched: pl.DataFrame, sfx: str = "") -> pl.DataFrame:
+        # one unit per ESPN athlete (or, with none, per provider id) and source-season, matched when its athlete or its
+        # id is: CFB 2026 has athletes in both the players and the rosters leg, and counting rows put Yahoo at 74.6%
+        # over 62,345 rows for 41,087 athletes. Matched-ness is read off the denominator's own units (an override can
+        # name the athlete of a row the leg left without one), so n_matched never passes n_rows.
         k = ["source", "season"]
+        hit = [
+            matched.select(*k, c).drop_nulls().unique().with_columns(pl.lit(True).alias(f"_{c}"))
+            for c in ("athlete_id", "source_player_id")
+        ]
+        unit = pl.coalesce(pl.col("athlete_id"), pl.lit("id:") + pl.col("source_player_id"))
         return (
-            total.group_by(k).agg(pl.len().alias(f"n_rows{sfx}"))
-            .join(matched.group_by(k).agg(pl.len().alias(f"n_matched{sfx}")), on=k, how="left").fill_null(0)
+            total.join(hit[0], on=[*k, "athlete_id"], how="left")
+            .join(hit[1], on=[*k, "source_player_id"], how="left")
+            .group_by(k)
+            .agg(
+                unit.n_unique().alias(f"n_rows{sfx}"),
+                unit.filter(pl.col("_athlete_id") | pl.col("_source_player_id")).n_unique().alias(f"n_matched{sfx}"),
+            )
+            .with_columns(pl.col(f"n_rows{sfx}", f"n_matched{sfx}").cast(pl.UInt32))
             .with_columns((100 * pl.col(f"n_matched{sfx}") / pl.col(f"n_rows{sfx}")).round(2).alias(f"match_rate{sfx}"))
         )  # fmt: skip
 

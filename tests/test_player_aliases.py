@@ -169,6 +169,15 @@ def test_cfb_cbs_gate_counts_only_athletes_with_an_espn_stat_line(monkeypatch, t
     assert player_aliases.gate("cfb", rates) == []
 
 
+def test_an_athlete_in_two_legs_counts_once(monkeypatch, tmp_path):
+    # CFB 2026: the players leg gives the athlete a CBS id, the rosters leg lists the same athlete without one
+    rows = [_cbs(f"s{i}", f"c{i}") for i in range(10)]
+    rows += [{**_cbs(f"s{i}", None), "evidence": "rosters"} for i in range(10)]
+    r = _cbs_league(monkeypatch, tmp_path, rows, [f"s{i}" for i in range(10)]).row(0, named=True)
+    assert (r["n_rows"], r["n_matched"], r["match_rate"]) == (10, 10, 100.0)
+    assert (r["n_rows_statline"], r["match_rate_statline"]) == (10, 100.0)
+
+
 def test_cfb_cbs_gate_fails_when_stat_line_athletes_lack_cbs_ids(monkeypatch, tmp_path):
     # 98% of all rows match, but 2 of the 50 stat-line athletes have no CBS id (96%): only the stat-line gate catches it
     rows = [_cbs(f"s{i}", f"c{i}" if i < 8 else None) for i in range(10)] + [_cbs(f"x{i}", f"d{i}") for i in range(90)]
