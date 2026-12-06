@@ -178,6 +178,21 @@ def test_an_athlete_in_two_legs_counts_once(monkeypatch, tmp_path):
     assert (r["n_rows_statline"], r["match_rate_statline"]) == (10, 100.0)
 
 
+def test_an_id_only_row_counts_as_the_athlete_its_id_matched(monkeypatch, tmp_path):
+    # the rosters leg lists the provider id without an ESPN athlete; the players leg matched that id: one person each
+    rows = [_cbs(f"s{i}", f"c{i}") for i in range(10)]
+    rows += [{**_cbs(None, f"c{i}"), "evidence": "rosters"} for i in range(10)]
+    r = _cbs_league(monkeypatch, tmp_path, rows, [f"s{i}" for i in range(10)]).row(0, named=True)
+    assert (r["n_rows"], r["n_matched"]) == (10, 10)
+
+
+def test_an_athlete_is_not_matched_through_another_athletes_id(monkeypatch, tmp_path):
+    # z0 holds c0 on team 2, outside the hub, so its row drops; c0 stays matched to s0, which must not match z0
+    rows = [_cbs(f"s{i}", f"c{i}") for i in range(10)] + [_cbs("z0", "c0", team="2")]
+    r = _cbs_league(monkeypatch, tmp_path, rows, [f"s{i}" for i in range(10)]).row(0, named=True)
+    assert (r["n_rows"], r["n_matched"]) == (11, 10)
+
+
 def test_cfb_cbs_gate_fails_when_stat_line_athletes_lack_cbs_ids(monkeypatch, tmp_path):
     # 98% of all rows match, but 2 of the 50 stat-line athletes have no CBS id (96%): only the stat-line gate catches it
     rows = [_cbs(f"s{i}", f"c{i}" if i < 8 else None) for i in range(10)] + [_cbs(f"x{i}", f"d{i}") for i in range(90)]
