@@ -834,26 +834,23 @@ def build(
     )  # fmt: skip
     def counts(total: pl.DataFrame, matched: pl.DataFrame, sfx: str = "") -> pl.DataFrame:
         # one unit per person on a team, per source-season, whatever legs list them: CFB 2026 lists an athlete in both
-        # the players and the rosters leg, and counting rows put Yahoo at 62,345 rows. The person is the row's ESPN
-        # athlete, else the athlete its provider id was matched to that season, else the id itself. A unit is matched
-        # when its (team, athlete) is (a row with no athlete: when its id is); read off the denominator's own units,
+        # the players and the rosters leg, and counting rows put Yahoo at 62,345 rows. The person is the athlete the
+        # row's provider id was matched to that season (an override's athlete included), else the row's ESPN athlete,
+        # else the id itself; the unit is matched when that (team, person) is. Read off the denominator's own units,
         # so n_matched never passes n_rows.
         k = ["source", "season"]
         pa = matched.select(*k, "source_player_id", pl.col("athlete_id").alias("_pa")).drop_nulls().unique()
         assert not pa.select(*k, "source_player_id").is_duplicated().any(), "a provider id matched to two athletes"
         ma = matched.select(*k, "team_id", "athlete_id").drop_nulls().unique().with_columns(pl.lit(True).alias("_a"))
-        person = pl.coalesce("athlete_id", "_pa", pl.lit("id:") + pl.col("source_player_id"))
+        person = pl.coalesce("_pa", "athlete_id", pl.lit("id:") + pl.col("source_player_id"))
         unit = pl.concat_str([pl.col("team_id").fill_null(""), person], separator="|")
-        hit = (
-            pl.when(pl.col("athlete_id").is_not_null())
-            .then(pl.col("_a").fill_null(False))
-            .otherwise(pl.col("_pa").is_not_null())
-        )
         return (
             total.join(pa, on=[*k, "source_player_id"], how="left")
-            .join(ma, on=[*k, "team_id", "athlete_id"], how="left")
+            .with_columns(pl.coalesce("_pa", "athlete_id").alias("_who"))
+            .join(ma, left_on=[*k, "team_id", "_who"], right_on=[*k, "team_id", "athlete_id"], how="left")
+            .filter(person.is_not_null())
             .group_by(k)
-            .agg(unit.n_unique().alias(f"n_rows{sfx}"), unit.filter(hit).n_unique().alias(f"n_matched{sfx}"))
+            .agg(unit.n_unique().alias(f"n_rows{sfx}"), unit.filter(pl.col("_a").fill_null(False)).n_unique().alias(f"n_matched{sfx}"))
             .with_columns(pl.col(f"n_rows{sfx}", f"n_matched{sfx}").cast(pl.UInt32))
             .with_columns((100 * pl.col(f"n_matched{sfx}") / pl.col(f"n_rows{sfx}")).round(2).alias(f"match_rate{sfx}"))
         )  # fmt: skip

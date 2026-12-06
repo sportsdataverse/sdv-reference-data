@@ -141,12 +141,12 @@ def test_windows_span_seasons(league):
     assert a.filter(pl.col("valid_to") > pl.col("valid_from")).height > 1000
 
 
-def _cbs_league(monkeypatch, tmp_path, rows, statline, teams=("1",)):
+def _cbs_league(monkeypatch, tmp_path, rows, statline, teams=("1",), overrides=""):
     """A cfb of `teams` (one by default) whose cbs leg is `rows` and whose ESPN stat-line athletes are `statline`."""
     monkeypatch.setattr(player_aliases, "legs", lambda league: pl.DataFrame(rows, schema=player_aliases.LONG))
     monkeypatch.setattr(player_aliases, "statlines", lambda league: pl.DataFrame(
         {"season": [2026] * len(statline), "athlete_id": statline}, schema={"season": pl.Int32, "athlete_id": pl.Utf8}))  # fmt: skip
-    (tmp_path / "player_overrides.csv").write_text("league,source,source_player_id,athlete_id,verified_by,note\n")
+    (tmp_path / "player_overrides.csv").write_text("league,source,source_player_id,athlete_id,verified_by,note\n" + overrides)
     (tmp_path / "player_match_floors.csv").write_text(
         "league,source,season_from,season_to,floor_pct,note\ncfb,cbs,2026,2026,98.0,test\n"
     )
@@ -191,6 +191,22 @@ def test_an_athlete_is_not_matched_through_another_athletes_id(monkeypatch, tmp_
     rows = [_cbs(f"s{i}", f"c{i}") for i in range(10)] + [_cbs("z0", "c0", team="2")]
     r = _cbs_league(monkeypatch, tmp_path, rows, [f"s{i}" for i in range(10)]).row(0, named=True)
     assert (r["n_rows"], r["n_matched"]) == (11, 10)
+
+
+def test_an_id_only_row_on_a_team_outside_the_hub_is_a_miss(monkeypatch, tmp_path):
+    # c0 is s0's on team 1; a rosters row lists c0, with no athlete, on team 2: s0 on team 2 is a person not matched
+    rows = [_cbs(f"s{i}", f"c{i}") for i in range(10)] + [{**_cbs(None, "c0", team="2"), "evidence": "rosters"}]
+    r = _cbs_league(monkeypatch, tmp_path, rows, [f"s{i}" for i in range(10)]).row(0, named=True)
+    assert (r["n_rows"], r["n_matched"]) == (11, 10)
+
+
+def test_an_override_counts_its_row_as_the_athlete_it_names(monkeypatch, tmp_path):
+    # the leg gave c0 to w0; a curated override names s0: one person, s0, matched
+    rows = [_cbs("w0", "c0")] + [_cbs(f"s{i}", f"c{i}") for i in range(1, 10)]
+    r = _cbs_league(monkeypatch, tmp_path, rows, [f"s{i}" for i in range(10)], overrides="cfb,cbs,c0,s0,test,test\n").row(
+        0, named=True
+    )
+    assert (r["n_rows"], r["n_matched"]) == (10, 10)
 
 
 def test_cfb_cbs_gate_fails_when_stat_line_athletes_lack_cbs_ids(monkeypatch, tmp_path):
