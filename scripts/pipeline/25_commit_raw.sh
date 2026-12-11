@@ -21,7 +21,8 @@ echo "raw/ changed for: $(echo $changed)"
 if ! uv run pytest -q; then
   keep="build/failed-raw/$(date -u +%Y-%m-%dT%H%MZ)"
   git ls-files -z -m -o --exclude-standard -- raw/ | while IFS= read -r -d '' f; do
-    [ -e "$f" ] && mkdir -p "$keep/$(dirname "$f")" && cp -p "$f" "$keep/$f"
+    # a deleted file has nothing to keep; `if` (not `&&`) so it can't end the loop non-zero under pipefail
+    if [ -e "$f" ]; then mkdir -p "$keep/$(dirname "$f")" && cp -p "$f" "$keep/$f" || echo "could not keep $f" >&2; fi
   done
   git checkout -q HEAD -- raw/
   git clean -fdq -- raw/

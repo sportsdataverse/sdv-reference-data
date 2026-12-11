@@ -98,7 +98,14 @@ def uscho_season(
     for code, teams in content["data"].items():
         c = confs[code]
         for t in teams:
-            slug = re.fullmatch(r"/team/([^/]+)/[a-z-]+/?", t["link"]).group(1)  # USCHO dropped the trailing / in 2026-12
+            m = re.fullmatch(
+                r"/team/([^/]+)/[a-z-]+/?", t["link"]
+            )  # USCHO dropped the trailing / in 2026-12
+            if m is None:
+                raise ValueError(
+                    f"{league} {season}: unexpected USCHO team link {t['link']!r}"
+                )
+            slug = m.group(1)
             name = re.sub(
                 r"^\d+\s+", "", t["team"]
             )  # a poll rank prefixes ranked teams
