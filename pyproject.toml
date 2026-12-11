@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Season-by-season conference, division and affiliation reference data for SportsDataverse leagues"
 requires-python = ">=3.11"
 dependencies = [
-    "polars>=1.20",
+    "polars>=2.0,<3",
     "requests>=2.31",
     "timezonefinder>=9.0.0",
 ]

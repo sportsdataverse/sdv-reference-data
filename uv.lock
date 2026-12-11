@@ -616,7 +616,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "polars", specifier = ">=1.20" },
+    { name = "polars", specifier = ">=2.0,<3" },
     { name = "requests", specifier = ">=2.31" },
     { name = "timezonefinder", specifier = ">=9.0.0" },
 ]
