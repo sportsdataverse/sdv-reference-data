@@ -148,3 +148,42 @@ def test_failed_league_raw_reverted(tmp_path: Path) -> None:
     assert not (root / "raw/player_aliases/cfb").exists()
     assert (root / "raw/mbb/groups.csv").read_text() == "new\n"
     assert (root / "raw/player_aliases/mbb/ncaa_2027.csv").read_text() == "new\n"
+
+
+COMMIT = Path(__file__).resolve().parents[1] / "scripts/pipeline/25_commit_raw.sh"
+
+
+def test_failed_test_gate_restores_raw_and_keeps_the_fetch(tmp_path: Path) -> None:
+    """Stage 25's pytest gate fails: raw/ goes back to HEAD (so git_pull_cron keeps pulling) and the fetch is kept."""
+    root = tmp_path / "repo"
+    (root / "scripts/pipeline").mkdir(parents=True)
+    shutil.copy(COMMIT, root / "scripts/pipeline/25_commit_raw.sh")
+    (root / "raw/mbb").mkdir(parents=True)
+    (root / "raw/mbb/groups.csv").write_text("old\n")
+    (root / ".gitignore").write_text("build/\n")
+    git = ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run([*git, "init", "-q"], check=True)
+    subprocess.run([*git, "add", "."], check=True)
+    subprocess.run([*git, "commit", "-qm", "init"], check=True)
+    (root / "raw/mbb/groups.csv").write_text("new\n")
+    (root / "raw/mbb/extra.csv").write_text("added\n")
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    (bin_ / "uv").write_text("#!/usr/bin/env bash\nexit 1\n", newline="\n")  # every `uv run pytest` fails
+    (bin_ / "uv").chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_}{os.pathsep}{os.environ['PATH']}", "HOME": str(tmp_path)}
+    proc = subprocess.run(
+        [shutil.which("bash"), (root / "scripts/pipeline/25_commit_raw.sh").as_posix()],
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert (root / "raw/mbb/groups.csv").read_text() == "old\n"
+    assert not (root / "raw/mbb/extra.csv").exists()
+    status = subprocess.run([*git, "status", "--porcelain"], capture_output=True, text=True, check=True).stdout
+    assert status == "", status
+    (kept,) = (root / "build/failed-raw").iterdir()
+    assert (kept / "raw/mbb/groups.csv").read_text() == "new\n"
+    assert (kept / "raw/mbb/extra.csv").read_text() == "added\n"
+    assert subprocess.run([*git, "log", "--oneline"], capture_output=True, text=True).stdout.count("\n") == 1

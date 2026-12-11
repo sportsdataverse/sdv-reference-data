@@ -16,7 +16,18 @@ if [ -z "$changed" ]; then
   exit 3
 fi
 echo "raw/ changed for: $(echo $changed)"
-uv run pytest -q
+# a failed test gate puts raw/ back to HEAD (keeping the fetched copy under build/) so the checkout stays clean:
+# a dirty checkout makes the box's git_pull_cron skip this repo until someone cleans it by hand
+if ! uv run pytest -q; then
+  keep="build/failed-raw/$(date -u +%Y-%m-%dT%H%MZ)"
+  git ls-files -z -m -o --exclude-standard -- raw/ | while IFS= read -r -d '' f; do
+    [ -e "$f" ] && mkdir -p "$keep/$(dirname "$f")" && cp -p "$f" "$keep/$f"
+  done
+  git checkout -q HEAD -- raw/
+  git clean -fdq -- raw/
+  echo "tests failed: raw/ restored to HEAD; the fetched snapshot is kept in $keep" >&2
+  exit 1
+fi
 git add -- raw/
 git commit -q -m "chore(raw): refresh source snapshots $(date -u +%F) ($(echo $changed | tr ' ' ','))"
 git fetch -q origin main

@@ -193,3 +193,25 @@ def test_espn_list_coverage(league, listed, floor):
     j = espn.join(latest, left_on="espn_team_id", right_on="team_id", how="left")
     n = j["conference_id"].is_not_null().sum()
     assert n == listed and n / espn.height >= floor
+
+
+def test_uscho_team_links_parse_with_or_without_the_trailing_slash():
+    """USCHO's standings links lost their trailing slash in 2026-12 (`/team/alaska/mens-hockey`); both forms parse."""
+    import html
+    import json
+
+    content = {
+        "season": [{"text": "2025-2026"}],
+        "confs": [{"code": "i1", "ID": 1, "shortname": "Ind", "longname": "Independent"}],
+        "data": {"i1": [{"team": "Alaska", "link": "/team/alaska/mens-hockey"},
+                        {"team": "9 Providence", "link": "/team/providence/mens-hockey/"}]},
+    }  # fmt: skip
+    page = f'<div data-props="{html.escape(json.dumps({"props": {"content": content}}))}"></div>'
+
+    class Session:
+        def get(self, *args, **kwargs):
+            return type("R", (), {"text": page, "raise_for_status": lambda self: None})()
+
+    df = ncaa_mhockey.uscho_season("ncaa_mhockey", 2026, Session())
+    assert df["team_slug"].to_list() == ["alaska", "providence"]
+    assert df["team"].to_list() == ["Alaska", "Providence"]
