@@ -84,3 +84,12 @@ def test_every_alias_is_used_and_justified():
     assert alias["espn_team_id"].null_count() == 0 and alias["note"].null_count() == 0
     used = set(built().filter(pl.col("match_method") == "alias")["ncaa_team"].to_list())
     assert not sorted(set(alias["ncaa_team"]) - used), "alias rows matched nothing"
+
+
+def test_dbu_keeps_its_espn_id_after_espn_renames_the_abbreviation(monkeypatch):
+    """ESPN's 2026-12-07 team list abbreviates Dallas Baptist DAB, not DBU, the only name stats.ncaa.org gives it."""
+    monkeypatch.setattr(xw, "_csv", lambda path, real=xw._csv: real(path).with_columns(
+        pl.when(pl.col("team_id") == "263").then(pl.lit("DAB")).otherwise(pl.col("abbreviation")).alias("abbreviation"))
+                        if path.name == "espn_teams.csv.gz" else real(path))  # fmt: skip
+    dbu = xw.build(hints={}).filter(pl.col("ncaa_team") == "DBU")
+    assert dbu.height >= 14 and set(dbu["espn_team_id"]) == {"263"} and set(dbu["match_method"]) == {"alias"}
