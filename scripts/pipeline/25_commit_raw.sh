@@ -20,10 +20,10 @@ echo "raw/ changed for: $(echo $changed)"
 # a dirty checkout makes the box's git_pull_cron skip this repo until someone cleans it by hand
 if ! uv run pytest -q; then
   keep="build/failed-raw/$(date -u +%Y-%m-%dT%H%MZ)"
-  git ls-files -z -m -o --exclude-standard -- raw/ | while IFS= read -r -d '' f; do
-    # a deleted file has nothing to keep; `if` (not `&&`) so it can't end the loop non-zero under pipefail
+  # keeping the fetch is best effort: nothing in it (a deleted file, a failed cp, a failed ls-files) may skip the restore
+  { git ls-files -z -m -o --exclude-standard -- raw/ | while IFS= read -r -d '' f; do
     if [ -e "$f" ]; then mkdir -p "$keep/$(dirname "$f")" && cp -p "$f" "$keep/$f" || echo "could not keep $f" >&2; fi
-  done
+  done; } || echo "could not keep the fetched raw/ (continuing with the restore)" >&2
   git checkout -q HEAD -- raw/
   git clean -fdq -- raw/
   echo "tests failed: raw/ restored to HEAD; the fetched snapshot is kept in $keep" >&2
