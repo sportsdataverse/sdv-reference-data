@@ -9,14 +9,14 @@ from sdv_reference import build as builder
 from sdv_reference.parks import mlb as parks
 
 FENWAY, CAMDEN, COMERICA, DAIKIN, ORACLE, CITI, PETCO, TMOBILE = (
-    "3",
-    "2",
-    "2394",
-    "2392",
-    "2395",
-    "3289",
-    "2680",
-    "680",
+    3,
+    2,
+    2394,
+    2392,
+    2395,
+    3289,
+    2680,
+    680,
 )
 
 
@@ -39,7 +39,7 @@ def fences(venue_id, season):
 def test_contract():
     t = table()
     assert parks.validate(t) == []
-    assert t.schema["venue_id"] == pl.Utf8 and t.schema["season"] == pl.Int32
+    assert t.schema["venue_id"] == pl.Int64 and t.schema["season"] == pl.Int32
     # per-season records start in 2001; every season since has the 30 regular-season parks and more
     assert t["season"].min() == parks.FIRST_SEASON == 2001
     per = dict(t.group_by("season").agg(pl.len()).iter_rows())
@@ -139,16 +139,16 @@ def test_curated_lags_and_misses():
 
 
 def test_turf_roof_and_elevation():
-    assert park("19", 2026)["elevation_ft"] > 5000  # Coors Field, a mile high
-    assert (park("15", 2018)["turf_type"], park("15", 2019)["turf_type"]) == (
+    assert park(19, 2026)["elevation_ft"] > 5000  # Coors Field, a mile high
+    assert (park(15, 2018)["turf_type"], park(15, 2019)["turf_type"]) == (
         "Grass",
         "Artificial Turf",
     )  # Chase
-    assert (park("4169", 2019)["turf_type"], park("4169", 2020)["turf_type"]) == (
+    assert (park(4169, 2019)["turf_type"], park(4169, 2020)["turf_type"]) == (
         "Grass",
         "Artificial Turf",
     )  # Marlins
-    assert park("12", 2026)["roof_type"] == "Dome"  # Tropicana Field
+    assert park(12, 2026)["roof_type"] == "Dome"  # Tropicana Field
 
 
 def test_override_that_changes_nothing_fails(tmp_path, monkeypatch):

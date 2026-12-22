@@ -325,7 +325,7 @@ season. Built by `sdv_reference/parks/mlb.py` from `venues?sportId=1&season=YYYY
 |---|---|---|
 | league | Utf8 | `mlb` |
 | season | Int32 | the single year |
-| venue_id | Utf8 | MLB Stats API venue id (`venue.id` in MLB game feeds and schedules) |
+| venue_id | Int64 | MLB Stats API venue id (`venue.id` in MLB game feeds and schedules), a whole number as in `mlb_schedule`. It was text until 2026-12-22 |
 | venue_name | Utf8 | **as of that season** (PacBell Park 2001-03, SBC Park 2004-05, AT&T Park 2006-18, Oracle Park 2019-) |
 | retro_park_id | Utf8 | Retrosheet park id (`BOS07`), from the API's xref; null for most spring-training and minor-league parks |
 | left_line_ft, left_ft, left_center_ft, center_ft, right_center_ft, right_ft, right_line_ft | Int32 | feet from home plate to the fence at MLB's seven markers, left-field pole to right-field pole. Each park publishes five to seven; the API gives no angles, and a park may re-label a marker (Oracle Park's `left_center_ft` is 364 through 2019, then the 399 ft deep left-centre) |
