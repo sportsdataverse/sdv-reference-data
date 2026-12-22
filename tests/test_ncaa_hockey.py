@@ -127,7 +127,7 @@ def test_men_conference_eras():
         2027,
     ) in g
     gs = tables(m)["group_seasons"].filter(pl.col("season") == 2027)
-    assert dict(gs.select("group_id", "n_teams").iter_rows())["ncaa_mhockey:d1"] == 63
+    assert dict(gs.select("group_id", "n_teams").iter_rows())["ncaa_mhockey:d1"] == 62
 
 
 def test_men_espn_cross_check():
@@ -137,13 +137,12 @@ def test_men_espn_cross_check():
         == tgs.filter(pl.col("season") < 2025).height
     )
     recent = tgs.filter(pl.col("season") >= 2025)
-    # ESPN still has St. Thomas in the CCHA for 2026-27; Maryville is new and not in ESPN's groups
+    # ESPN still has St. Thomas in the CCHA for 2026-27; Maryville plays a transitional schedule until
+    # its first D-I season (2027-28), so neither source lists it
     assert recent.filter(pl.col("sources_agree") == False)["team_id"].to_list() == [
         "2900"
     ]  # noqa: E712
-    assert recent.filter(pl.col("sources_agree").is_null())["team_name"].to_list() == [
-        "Maryville"
-    ]
+    assert recent["sources_agree"].null_count() == 0
 
 
 def test_women_realignments():
