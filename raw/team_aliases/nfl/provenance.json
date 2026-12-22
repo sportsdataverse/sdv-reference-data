@@ -1,5 +1,5 @@
 {
- "cbs_teams.csv.gz": "nfl-raw origin/main d89f8580c69688773d0ea3fd49e5866951ebc7bb:nfl/espn/crosswalk/players_cbs.json",
- "fox_teams.csv.gz": "nfl-raw origin/main d89f8580c69688773d0ea3fd49e5866951ebc7bb:nfl/espn/crosswalk/players_fox.json",
- "yahoo_teams.csv.gz": "nfl-raw origin/main d89f8580c69688773d0ea3fd49e5866951ebc7bb:nfl/espn/crosswalk/players_yahoo.json"
+ "cbs_teams.csv.gz": "nfl-raw origin/main 8a2bca24ca2ae4340a683426026972dec5b93cab:nfl/espn/crosswalk/players_cbs.json",
+ "fox_teams.csv.gz": "nfl-raw origin/main b6267807c5ffd31a03ab493744a1bf4a01dbf00a:nfl/espn/crosswalk/players_fox.json",
+ "yahoo_teams.csv.gz": "nfl-raw origin/main b6267807c5ffd31a03ab493744a1bf4a01dbf00a:nfl/espn/crosswalk/players_yahoo.json"
 }
