@@ -32,7 +32,7 @@ import time
 import polars as pl
 import requests
 
-from sdv_reference.espn import UA
+from sdv_reference.espn import UA, get_json
 from sdv_reference.leagues.nba import (
     RAW,
     cross_check,
@@ -150,9 +150,7 @@ def fetch_uscho(league: str) -> None:
 def fetch_espn_teams(league: str) -> None:
     """raw/{league}/espn_teams.csv.gz: ESPN's site team list for the sport (today's)."""
     url = f"https://site.api.espn.com/apis/site/v2/sports/hockey/{ESPN_SLUG[league]}/teams?limit=1000"
-    r = requests.get(url, headers=UA, timeout=60)
-    r.raise_for_status()
-    teams = r.json()["sports"][0]["leagues"][0]["teams"]
+    teams = get_json(url)["sports"][0]["leagues"][0]["teams"]
     df = pl.DataFrame(
         [
             {

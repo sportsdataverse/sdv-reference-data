@@ -72,3 +72,40 @@ def test_a_direct_failure_still_raises(monkeypatch):
 
     with pytest.raises(requests.exceptions.ProxyError):
         espn.get_json("https://site.api.espn.com/a", Session(), pause=0)
+
+
+def test_direct_site_api_calls_use_the_host_that_answers_the_droplet(proxied):
+    urls: list[str] = []
+
+    class Session:
+        def get(self, url, proxies=None, **_):
+            urls.append(url)
+            if proxies:
+                raise requests.exceptions.ProxyError("407 Proxy Authentication Required")
+            return _Resp()
+
+    espn.get_json("https://site.api.espn.com/a", Session(), pause=0)
+    espn.get_json("https://sports.core.api.espn.com/b", Session(), pause=0)
+    assert urls == [
+        "https://site.api.espn.com/a",  # through the proxy, as asked
+        "https://site.web.api.espn.com/a",
+        "https://sports.core.api.espn.com/b",
+    ]
+
+
+def test_the_hockey_team_list_goes_through_get_json(monkeypatch, tmp_path):
+    from sdv_reference.leagues import ncaa_mhockey
+
+    team = {"id": "1", "displayName": "A B", "location": "A", "abbreviation": "AB"}
+    urls: list[str] = []
+
+    def fake(url):
+        urls.append(url)
+        return {"sports": [{"leagues": [{"teams": [{"team": team}]}]}]}
+
+    monkeypatch.setattr(ncaa_mhockey, "get_json", fake)
+    monkeypatch.setattr(ncaa_mhockey, "RAW", tmp_path)
+    (tmp_path / "ncaa_whockey").mkdir()
+    ncaa_mhockey.fetch_espn_teams("ncaa_whockey")
+    assert len(urls) == 1 and "womens-college-hockey" in urls[0]
+    assert (tmp_path / "ncaa_whockey" / "espn_teams.csv.gz").exists()

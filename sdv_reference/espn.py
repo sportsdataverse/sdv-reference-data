@@ -68,13 +68,19 @@ def get_json(url: str, session: requests.Session | None = None, pause: float = 1
     """One polite live call (about 1 request/second), through $SDV_API_PROXY when set. Retries rate limits,
     server errors and dropped connections (the proxy occasionally drops a TLS handshake). A proxy that refuses
     the account (407), or still fails after the retries, switches this process to direct calls: ESPN answers the
-    droplet directly at one league's volume."""
+    droplet directly at one league's volume. Direct calls to the Site API use its second hostname, which serves the
+    same JSON: site.api.espn.com has answered 403 to every DigitalOcean IP since 2026-12-02."""
     s = session or requests
     attempt = 0
     while True:
         proxy = None if _PROXY_DOWN else os.environ.get("SDV_API_PROXY")
         try:
-            r = s.get(url, headers=UA, timeout=60, proxies={"http": proxy, "https": proxy} if proxy else None)
+            r = s.get(
+                url if proxy else url.replace("//site.api.espn.com/", "//site.web.api.espn.com/"),
+                headers=UA,
+                timeout=60,
+                proxies={"http": proxy, "https": proxy} if proxy else None,
+            )
         except requests.exceptions.ProxyError as e:
             if not proxy:
                 raise
