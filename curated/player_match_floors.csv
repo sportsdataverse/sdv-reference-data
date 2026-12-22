@@ -35,6 +35,13 @@ mbb,kenpom,2025,2026,71.0,measured min 72.33 on 2026-11-03
 mbb,torvik,2008,2009,96.0,measured min 97.23 on 2026-11-25; ESPN rosters carry no jerseys: name tier only
 mbb,torvik,2010,2023,94.0,measured min 95.8 on 2026-11-25
 mbb,torvik,2024,2026,95.0,measured min 96.78 on 2026-11-25
+mbb,on3,2015,2016,88.0,measured min 89.53 on 2026-12-22; recruits: season = class year + 1
+mbb,on3,2017,2025,92.0,measured min 93.41 on 2026-12-22
+mbb,on3,2026,2026,95.0,measured 96.39 on 2026-12-22
+mbb,sports247,2015,2016,88.0,measured min 89.53 on 2026-12-22; recruits: season = class year + 1
+mbb,sports247,2017,2024,92.0,measured min 93.39 on 2026-12-22
+mbb,sports247,2025,2025,88.0,measured 89.87 on 2026-12-22; On3 links a 247 id for 79 candidates
+mbb,sports247,2026,2026,97.0,measured 98.37 on 2026-12-22
 mbb,ncaa,2010,2013,87.0,measured min 88.91 on 2026-11-03; ESPN box thin before 2013-14
 mbb,ncaa,2014,2021,94.0,measured min 95.6 on 2026-11-03
 mbb,ncaa,2022,2026,98.0,measured min 99.52 on 2026-11-03

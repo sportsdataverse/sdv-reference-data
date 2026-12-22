@@ -14,10 +14,11 @@ re-matches names:
   here, offline, the NCAA leg's way: blocked by (season, ESPN team) through mbb_team_aliases' Torvik team names, then
   normalized name + jersey, name, last name + jersey, each tier joining only on a key unique on both sides (no fuzzy
   step), against the ESPN athletes of mbb_player_crosswalk;
-- CFB recruits' 247Sports and On3 ids (On3's public industry-comparison list, which carries each recruit's 247
+- CFB and MBB recruits' 247Sports and On3 ids (On3's public industry-comparison list, which carries each recruit's 247
   player id), tied to the ESPN athlete through CFBD's /recruiting/players (`athleteId` is the ESPN athlete id) and
   ESPN's season rosters (the espn_cfb_rosters release): all snapshotted by fetch() and matched here, offline, by class +
-  committed school (as an ESPN team) + normalized name;
+  committed school (as an ESPN team) + normalized name. MBB has no CFBD list: its lists are captured by hand
+  (recruit_lists.py) and matched to mbb_player_crosswalk's rosters alone;
 - the NCAA raw repos' stats.ncaa.org roster id -> ESPN athlete maps (`{lg}/xwalk/espn_athlete_id/{season}.json`,
   origin/main of ncaa-mbb-hoops-raw, ncaa-wbb-hoops-raw and ncaa-mfb-football-raw), built there by sdv-py's
   `scrape/ncaa/espn_player_xwalk.py`: blocked by (season, ESPN team) through the NCAA team crosswalk, then normalized
@@ -712,11 +713,11 @@ def _recruit_legs(league: str, team_aliases: pl.DataFrame) -> list[pl.DataFrame]
         evidence = pl.when(pl.col("match_method") == "roster_name").then(evidence).otherwise(
             pl.format(f"{lists} + CFBD /recruiting/players year={{}} ({raw}/{{{{on3,cfbd}}}}_recruits_{{}}.csv.gz)",
                       year, year, year))  # fmt: skip
-    common = dict(
-        season=pl.col("season"), team_id=pl.col("team_id"), athlete_id=pl.col("athlete_id"), match_method=pl.col("match_method"),
-        match_confidence=pl.col("match_method").replace_strict(TIER_CONFIDENCE, default=None, return_dtype=pl.Float64),
-        unmatched_reason=pl.col("why"), evidence=evidence,
-    )  # fmt: skip
+    common = {
+        "season": pl.col("season"), "team_id": pl.col("team_id"), "athlete_id": pl.col("athlete_id"), "match_method": pl.col("match_method"),
+        "match_confidence": pl.col("match_method").replace_strict(TIER_CONFIDENCE, default=None, return_dtype=pl.Float64),
+        "unmatched_reason": pl.col("why"), "evidence": evidence,
+    }  # fmt: skip
     return [
         _rows(df, **common, source=pl.lit("on3"), source_player_id=_clean("on3_person_key"), source_team_id=pl.col("on3_org_key")),
         _rows(df.filter(pl.col("sports247_player_id").is_not_null()), **common,
@@ -926,7 +927,8 @@ def build(
         _windows(rows, keys, pl.col("match_confidence").min().alias("match_confidence"), pl.col("evidence").min())
         .with_columns(pl.lit(league).alias("league"), pl.lit("espn").alias("athlete_id_source"))
         .select(list(PLAYER_ALIASES)).cast(PLAYER_ALIASES)
-        .sort(["athlete_id", "source", "source_player_id", "valid_from", "team_id", "source_team_id"], nulls_last=True)
+        # match_method last: two legs can give one source id, and a tie would reorder the file on every build
+        .sort(["athlete_id", "source", "source_player_id", "valid_from", "team_id", "source_team_id", "match_method"], nulls_last=True)
     )  # fmt: skip
     ukeys = [
         "source",
