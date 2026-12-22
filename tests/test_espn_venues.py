@@ -38,14 +38,15 @@ def test_contract():
 
 
 def test_every_game_with_a_site_is_counted():
-    """n_games sums to the schedules' games that have a venue or a (non-neutral) home venue."""
+    """n_games sums to the schedules' games that have a venue or a (non-neutral) home venue; the one game at ESPN's
+    template venue (763, "STADIUM_NAME") has none."""
     sched = read_json_gz(espn.RAW / "schedule_venues.json.gz")
     want = sum(
         g[-1]
         for lg in sched.values()
         for ss in lg.values()
         for g in ss["games"]
-        if g[0] or (g[1] and not g[2])
+        if "763" not in g[:2] and (g[0] or (g[1] and not g[2]))
     )
     assert table()["n_games"].sum() == want
 
@@ -79,6 +80,12 @@ def test_venues_abroad_are_where_the_games_were():
         assert espn.haversine_km(lat, lon, v["latitude"], v["longitude"]) < 25, venue_id
     # Mexico City is the highest site abroad, at about 2,240 m
     assert 2200 < venue("5779")["elevation_m"] < 2300
+
+
+def test_a_common_name_matches_only_near_its_city():
+    """Tiger Stadium (LA) is LSU's; Alumni Field (Westfield, MA) is not the field 33 km away in Amherst."""
+    assert venue("3958")["geo_source"] == "wikidata"
+    assert venue("6144")["geo_source"] == "census_place"
 
 
 def test_espns_template_venue_is_dropped():
@@ -127,5 +134,7 @@ def test_name_folding():
         espn.norm_venue("Bud Walton Arena & Fieldhouse")
         == "bud walton arena and fieldhouse"
     )
+    assert espn.norm_venue("Rice-Eccles Stadium") == espn.norm_venue("Rice\u2013Eccles Stadium")
+    assert espn.norm_venue("Tiger Stadium (LA)") == "tiger stadium"
     assert espn.norm_place("St. Louis") == "saint louis"
     assert espn.norm_place("Ft. Worth") == "fort worth"

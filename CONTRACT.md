@@ -470,7 +470,7 @@ counted anywhere.
 | city, state | Utf8 | ESPN's, modal over the venue's games; `state` is a US/Canadian postal code or a country name abroad; cities ESPN leaves out or gets wrong are set in `curated/espn_venue_overrides.csv` |
 | country | Utf8 | ISO 3166 alpha-2 (`US`, `PR`, `VI`, `CA`, `BS`, ...) |
 | latitude, longitude | Float64 | decimal degrees, from `geo_source` |
-| geo_source | Utf8 | `curated_venue` (a pin in `curated/espn_venue_overrides.csv`), `wikidata` (the building: its Wikidata item, matched on one of the venue's ESPN names within 40 km of its city), `census_place` / `census_cousub` (the city's 2024 US Census Gazetteer internal point), `curated_place` (`curated/espn_venue_places.csv`: abroad, and towns the Gazetteer doesn't name) |
+| geo_source | Utf8 | `curated_venue` (a pin in `curated/espn_venue_overrides.csv`), `wikidata` (the building: its Wikidata item, matched on one of the venue's ESPN names within 40 km of its city, or 15 km for a name ESPN tells apart by its place, such as "Tiger Stadium (LA)"), `census_place` / `census_cousub` (the city's 2024 US Census Gazetteer internal point), `curated_place` (`curated/espn_venue_places.csv`: abroad, and towns the Gazetteer doesn't name) |
 | wikidata_id | Utf8 | the matched item (`Q...`) when `geo_source` is `wikidata` |
 | elevation_m | Float64 | metres above sea level at the point |
 | elev_source | Utf8 | `usgs_epqs` (USGS 3DEP Elevation Point Query Service) `terrain_tiles` (Terrain Tiles on AWS, abroad, where 3DEP has no data) or `curated` |
