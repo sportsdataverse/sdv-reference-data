@@ -454,7 +454,9 @@ also picks the id with games where ESPN lists a school twice (Clemson, Le Moyne,
 
 One row per ESPN venue id: every venue a game in a covered league's ESPN schedule was played at, and every venue a
 team in those schedules called home. ESPN venue ids are one id space across ESPN's sports, so the table is shared by
-every league; `leagues` says which leagues used the venue. Covered so far: `mbb`, `wbb` (schedule seasons 2002 on).
+every league; `leagues` says which leagues used the venue. Covered: `mbb`, `wbb`, `nba`, `wnba` (schedule seasons 2002
+on), `cfb` (2001 on), `nfl` (2002 on; ESPN names 11% of the sites before 2006) and `nhl` (2011 on). MLB's parks are in
+`mlb_parks`, keyed on the Stats API's ids. ESPN names no PWHL venues.
 Built by `sdv_reference/venues/espn.py`; `sdv_reference.venues.espn.validate()` enforces this contract.
 
 A schedule row whose own venue is missing (about 12% of MBB games before 2015, nearly every WBB game before 2010)
@@ -465,19 +467,19 @@ counted anywhere.
 |---|---|---|
 | venue_id | Utf8 | ESPN venue id (`venue.id` in ESPN schedules and game summaries; the schedules' `home_venue_id` / `away_venue_id`) |
 | venue_name | Utf8 | the newest name ESPN used for it in a schedule (or its core API name when no schedule names it) |
-| city, state | Utf8 | ESPN's, modal over the venue's games; `state` is a US/Canadian postal code or a country name abroad; two ESPN city strings are corrected in `curated/espn_venue_overrides.csv` |
+| city, state | Utf8 | ESPN's, modal over the venue's games; `state` is a US/Canadian postal code or a country name abroad; cities ESPN leaves out or gets wrong are set in `curated/espn_venue_overrides.csv` |
 | country | Utf8 | ISO 3166 alpha-2 (`US`, `PR`, `VI`, `CA`, `BS`, ...) |
 | latitude, longitude | Float64 | decimal degrees, from `geo_source` |
 | geo_source | Utf8 | `curated_venue` (a pin in `curated/espn_venue_overrides.csv`), `wikidata` (the building: its Wikidata item, matched on one of the venue's ESPN names within 40 km of its city), `census_place` / `census_cousub` (the city's 2024 US Census Gazetteer internal point), `curated_place` (`curated/espn_venue_places.csv`: abroad, and towns the Gazetteer doesn't name) |
 | wikidata_id | Utf8 | the matched item (`Q...`) when `geo_source` is `wikidata` |
 | elevation_m | Float64 | metres above sea level at the point |
-| elev_source | Utf8 | `usgs_epqs` (USGS 3DEP Elevation Point Query Service) or `curated` (abroad, where 3DEP has no data) |
+| elev_source | Utf8 | `usgs_epqs` (USGS 3DEP Elevation Point Query Service) `terrain_tiles` (Terrain Tiles on AWS, abroad, where 3DEP has no data) or `curated` |
 | tz | Utf8 | IANA time zone at the point (`America/Denver`, `America/Indiana/Indianapolis`, `Pacific/Honolulu`) |
 | indoor | Boolean | ESPN's flag, newest season |
-| leagues | Utf8 | comma-separated leagues whose schedules name the venue (`mbb,wbb`) |
-| first_season, last_season | Int32 | league season keys (ending year for `mbb`/`wbb`) of the first and last schedule naming the venue |
+| leagues | Utf8 | comma-separated leagues whose schedules name the venue (`mbb,nba,wbb`) |
+| first_season, last_season | Int32 | league season keys (ending year for `mbb`/`wbb`/`nba`/`nhl`, starting year for `cfb`/`nfl`, calendar year for `wnba`) of the first and last schedule naming the venue |
 | n_games | Int32 | games played there, over every covered league and season |
-| n_neutral_games | Int32 | of which ESPN marks neutral-site |
+| n_neutral_games | Int32 | of which ESPN marks neutral-site (it does not mark the 2020 bubbles, nor NFL games abroad before 2014) |
 | notes | Utf8 | the curated row's note when `geo_source` is curated, else null |
 
 Invariants: `venue_id` unique; every venue with `n_games > 0` has a location, an elevation, a time zone and a

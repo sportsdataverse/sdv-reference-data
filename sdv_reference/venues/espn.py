@@ -17,7 +17,7 @@ Sources, each snapshotted in raw/espn_venues/ so the build is offline:
   venue unless it is at a neutral site. Venues no schedule names with a city are looked up once in ESPN's core venue
   API.
 - **Where each venue is:** in order, a curated pin (curated/espn_venue_overrides.csv), the venue's Wikidata item
-  (CC0) when one of its ESPN names matches the item's label or an alias within MATCH_KM of its city, the US
+  (CC0) when one of its ESPN names matches the item's label or an alias within MATCH_KM of its city (NAMESAKE_KM for a common name), the US
   Census Gazetteer place (or county subdivision) for its city, and a curated place (curated/espn_venue_places.csv:
   abroad, and towns the Gazetteer doesn't name). `geo_source` says which; a Wikidata point is the building, the
   others are a city's internal point.
@@ -67,7 +67,7 @@ class League(NamedTuple):
     ending_year: bool  # the season is numbered by the year it ends in
     tag: str | None = None  # schedule release; None reads ESPN's scoreboard, a month at a time (`months`)
     file: str = "{league}_schedule_{season}"
-    months: tuple[int, ...] = ()  # the season's months; one before the season's first month is in the next year
+    months: tuple[int, ...] = ()  # the season's months, in order; January starts the next year
 
 
 LEAGUES = {
@@ -83,8 +83,8 @@ LEAGUES = {
         "football/college-football", 2001, False, "cfb_schedules", "cfb_schedules_{season}"
     ),
     "nfl": League("football/nfl", 2002, False, months=(8, 9, 10, 11, 12, 1, 2)),
-    # every month: the 2020 playoffs ended in September and the 2020-21 season began in January
-    "nhl": League("hockey/nhl", 2011, True, months=(9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8)),
+    # September twice: a season's first games, and the end of the 2020 playoffs
+    "nhl": League("hockey/nhl", 2011, True, months=(9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9)),
 }
 GAZETTEER = "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_Gaz_{}_national.zip"
 WIKIDATA = "https://query.wikidata.org/sparql"
@@ -104,6 +104,7 @@ TERRAIN = "https://s3.amazonaws.com/elevation-tiles-prod/skadi/{ns}/{ns}{ew}.hgt
 EPQS = "https://epqs.nationalmap.gov/v1/json"
 EPQS_WORKERS = 8
 MATCH_KM = 40.0  # a Wikidata venue this far from its ESPN city is a namesake, not the same building
+NAMESAKE_KM = 15.0  # the same for a common name ESPN tells apart by its place: "Alumni Field (Westfield, MA)"
 SCHEDULE_COLS: dict[str, pl.DataType] = {
     "venue_id": pl.Utf8,
     "home_venue_id": pl.Utf8,
@@ -176,9 +177,11 @@ def norm_place(s: str | None) -> str | None:
 
 
 def norm_venue(s: str | None) -> str | None:
-    """A venue name folded for matching: ASCII, lower case, '&' as 'and', punctuation and a leading 'the' dropped."""
+    """A venue name folded for matching: ASCII, lower case, '&' as 'and', punctuation, a leading 'the' and the place
+    ESPN adds to a common name ("Memorial Stadium (Norman, OK)") dropped."""
     if s is None:
         return None
+    s = re.sub(r"[\u2010-\u2015]", "-", re.sub(r"\s*\([^)]*\)\s*$", "", s) or s)
     s = (
         unicodedata.normalize("NFKD", s)
         .encode("ascii", "ignore")
@@ -232,10 +235,10 @@ def _scoreboard_games(league: str, season: int) -> pl.DataFrame:
     lg = LEAGUES[league]
     start = season - lg.ending_year
     rows: dict[str, dict] = {}
-    for m in lg.months:
-        year = start + (m < lg.months[0])
+    for i, m in enumerate(lg.months):
+        year = start + (1 in lg.months[: i + 1])
         js = get_json(
-            f"https://site.api.espn.com/apis/site/v2/sports/{lg.path}/scoreboard?dates={year}{m:02d}&limit=1000",
+            f"https://site.web.api.espn.com/apis/site/v2/sports/{lg.path}/scoreboard?dates={year}{m:02d}&limit=1000",
             pause=0.5,
         )
         for ev in js.get("events", []):
@@ -773,7 +776,8 @@ def locate(base: pl.DataFrame) -> pl.DataFrame:
                 q: (la, lo)
                 for n in (r["names"] or [])
                 for q, la, lo in by_name.get(norm_venue(n), [])
-                if haversine_km(city_pt[0], city_pt[1], la, lo) <= MATCH_KM
+                if haversine_km(city_pt[0], city_pt[1], la, lo)
+                <= (NAMESAKE_KM if n.endswith(")") else MATCH_KM)
             }
             if hits:
                 qid = min(
