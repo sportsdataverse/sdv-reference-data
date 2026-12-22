@@ -21,8 +21,9 @@ cfb,ncaa,2013,2013,33.0,measured min 34.02 on 2026-11-03; stats.ncaa.org 2013-14
 cfb,ncaa,2014,2019,75.0,measured min 76.86 on 2026-11-03
 cfb,ncaa,2020,2020,55.0,measured min 56.3 on 2026-11-03; COVID season
 cfb,ncaa,2021,2021,81.0,measured min 82.96 on 2026-11-03
-cfb,ncaa,2022,2023,73.0,measured min 74.01 on 2026-11-03
-cfb,ncaa,2024,2026,79.0,measured min 80.59 on 2026-11-03
+cfb,ncaa,2022,2022,73.0,measured min 74.01 on 2026-11-03
+cfb,ncaa,2023,2023,77.0,measured 78.37 on 2026-12-22 with person_key
+cfb,ncaa,2024,2026,82.0,measured min 83.33 on 2026-12-22 with person_key
 nba,fox,2002,2026,92.0,measured min 93.41 on 2026-11-03
 nba,nba_stats,2002,2026,93.0,measured min 94.14 on 2026-11-03
 nba,yahoo,2014,2026,94.0,measured min 95.79 on 2026-11-03; Yahoo history starts 2013-14

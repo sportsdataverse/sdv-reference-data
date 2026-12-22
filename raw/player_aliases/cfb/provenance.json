@@ -75,5 +75,9 @@
  "on3_recruits_2023.csv.gz": "On3 https://api.on3.com/public/rdb/v1/players/industry-comparision-list?sportKey=1&year=2023 (every page)",
  "on3_recruits_2024.csv.gz": "On3 https://api.on3.com/public/rdb/v1/players/industry-comparision-list?sportKey=1&year=2024 (every page)",
  "on3_recruits_2025.csv.gz": "On3 https://api.on3.com/public/rdb/v1/players/industry-comparision-list?sportKey=1&year=2025 (every page)",
- "on3_recruits_2026.csv.gz": "On3 https://api.on3.com/public/rdb/v1/players/industry-comparision-list?sportKey=1&year=2026 (every page)"
+ "on3_recruits_2026.csv.gz": "On3 https://api.on3.com/public/rdb/v1/players/industry-comparision-list?sportKey=1&year=2026 (every page)",
+ "people_ncaa_2023.csv.gz": "ncaa-mfb-football-raw origin/main 7d3cc1dbdcb1d1e46b7f00b51c6fd92e513fca1a:mfb/rosters/parquet/2024.parquet",
+ "people_ncaa_2024.csv.gz": "ncaa-mfb-football-raw origin/main 7d3cc1dbdcb1d1e46b7f00b51c6fd92e513fca1a:mfb/rosters/parquet/2025.parquet",
+ "people_ncaa_2025.csv.gz": "ncaa-mfb-football-raw origin/main 7d3cc1dbdcb1d1e46b7f00b51c6fd92e513fca1a:mfb/rosters/parquet/2026.parquet",
+ "people_ncaa_2026.csv.gz": "ncaa-mfb-football-raw origin/main 7d3cc1dbdcb1d1e46b7f00b51c6fd92e513fca1a:mfb/rosters/parquet/2027.parquet"
 }
