@@ -473,7 +473,7 @@ counted anywhere.
 | geo_source | Utf8 | `curated_venue` (a pin in `curated/espn_venue_overrides.csv`), `wikidata` (the building: its Wikidata item, matched on one of the venue's ESPN names within 40 km of its city, or 15 km for a name ESPN tells apart by its place, such as "Tiger Stadium (LA)"), `census_place` / `census_cousub` (the city's 2024 US Census Gazetteer internal point), `curated_place` (`curated/espn_venue_places.csv`: abroad, and towns the Gazetteer doesn't name) |
 | wikidata_id | Utf8 | the matched item (`Q...`) when `geo_source` is `wikidata` |
 | elevation_m | Float64 | metres above sea level at the point |
-| elev_source | Utf8 | `usgs_epqs` (USGS 3DEP Elevation Point Query Service) `terrain_tiles` (Terrain Tiles on AWS, abroad, where 3DEP has no data) or `curated` |
+| elev_source | Utf8 | `usgs_epqs` (USGS 3DEP Elevation Point Query Service), `terrain_tiles` (Terrain Tiles on AWS, abroad, where 3DEP has no data) or `curated` |
 | tz | Utf8 | IANA time zone at the point (`America/Denver`, `America/Indiana/Indianapolis`, `Pacific/Honolulu`) |
 | indoor | Boolean | ESPN's flag, newest season |
 | leagues | Utf8 | comma-separated leagues whose schedules name the venue (`mbb,nba,wbb`) |

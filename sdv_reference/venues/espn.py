@@ -17,8 +17,8 @@ Sources, each snapshotted in raw/espn_venues/ so the build is offline:
   venue unless it is at a neutral site. Venues no schedule names with a city are looked up once in ESPN's core venue
   API.
 - **Where each venue is:** in order, a curated pin (curated/espn_venue_overrides.csv), the venue's Wikidata item
-  (CC0) when one of its ESPN names matches the item's label or an alias within MATCH_KM of its city (NAMESAKE_KM for a common name), the US
-  Census Gazetteer place (or county subdivision) for its city, and a curated place (curated/espn_venue_places.csv:
+  (CC0) when one of its ESPN names matches the item's label or an alias within MATCH_KM of its city (NAMESAKE_KM for a
+  common name), the US Census Gazetteer place (or county subdivision) for its city, and a curated place (curated/espn_venue_places.csv:
   abroad, and towns the Gazetteer doesn't name). `geo_source` says which; a Wikidata point is the building, the
   others are a city's internal point.
 - **Elevation:** the USGS 3DEP Elevation Point Query Service at the point (US and territories). Abroad, where 3DEP
