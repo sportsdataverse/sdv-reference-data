@@ -71,7 +71,7 @@ The same computation predicted every measured "after" figure exactly.
 | ncaa_baseball | baseballr-data `ncaa_team_lookup.parquet` (local) | 0 | 0 |
 | ncaa_softball | softballR-data `ncaa_team_info.RDS` (local, Rscript); ESPN core college-softball tree, 2026+ (cross-check only) | 0 | 24 (ESPN, 2026) |
 | mlb_parks | MLB Stats API `venues` with fieldInfo, one call per season 2001+ (http, no proxy) | n/a (new) | 2 (2025-26); a first fetch is 26 |
-| espn_venues | the ESPN schedule releases (one parquet per league-season, refresh window), ESPN core venue API for unnamed ids, Census Gazetteer (only cities not tried before), Wikidata (only when missing or `SDV_REF_VENUES_WIKIDATA=1`), USGS EPQS (only new points, 8 at a time) | n/a (new) | 4 schedule files + a few lookups; a first fetch is 52 files, ~650 EPQS points (~20 min) |
+| espn_venues | the ESPN schedule releases (one parquet per league-season, refresh window), ESPN's scoreboard by month for the NFL and NHL (`site.web.api.espn.com`; the droplet is refused by `site.api`), ESPN core venue API for unnamed ids, Census Gazetteer (only cities not tried before), Wikidata (only when missing or `SDV_REF_VENUES_WIKIDATA=1`), USGS EPQS (only new points, 8 at a time), Terrain Tiles on AWS abroad | n/a (new) | 10 schedule files, 34 scoreboard months + a few lookups; a first fetch is ~130 files, ~230 scoreboard months, ~1,400 EPQS points (~45 min) |
 | **all** | | **666**, 242 of them ESPN; new seasons need code edits in 5 leagues | **657** (mlb_parks 2), 641 of them ESPN; new seasons arrive by themselves |
 
 Verified 2026-09-27:

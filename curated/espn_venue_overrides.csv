@@ -6,3 +6,51 @@ venue_id,city,state,country,latitude,longitude,elevation_m,note
 4540,Pyeongtaek,Gyeonggi,KR,36.963,127.031,15,"Camp Humphreys (USAG Humphreys), South Korea: the 2013 Armed Forces Classic; ESPN gives no city"
 4586,Road Town,Tortola,VG,18.43,-64.62,10,"Tortola Sports Club, British Virgin Islands; ESPN gives no city"
 5322,Savannah,,,,,,ESPN's city string for this venue is not a town
+34,Saskatoon,SK,,,,,ESPN gives no city
+2563,Philadelphia,PA,,,,,"ESPN gives no city (2012 Winter Classic)"
+3482,Vancouver,BC,,49.2767,-123.1119,,"ESPN gives no city (2014 Heritage Classic); BC Place; the building's own point (Wikidata has no match on ESPN's name)"
+4206,Washington,DC,,,,,"ESPN gives no city (2015 Winter Classic)"
+4252,Los Angeles,CA,,,,,"ESPN gives no city (2014 Stadium Series)"
+4261,St. Louis,MO,,,,,"ESPN gives no city (2017 Winter Classic)"
+4812,St. John's,NL,,47.5615,-52.713,,"ESPN gives no city; Mile One Centre; the building's own point (Wikidata has no match on ESPN's name)"
+5311,Detroit,MI,,,,,ESPN gives no city
+5424,Summerside,PE,,,,,ESPN gives no city
+5466,Ottawa,ON,,45.3983,-75.6836,,"ESPN gives no city (the 2017 NHL 100 Classic); Lansdowne Park; the building's own point (Wikidata has no match on ESPN's name)"
+2590,London,England,,,,,"ESPN gives no country, and lists the NHL games of October 2010 and 2019 here that were played in Prague (6029)"
+6272,London,England,,,,,ESPN gives no country
+9050,Manchester,England,,,,,ESPN gives no country
+4008,Mexico City,Mexico,,,,,"ESPN gives no country; the same building as 5779"
+5779,Mexico City,Mexico,,,,,ESPN gives no country
+6271,Paris,France,,,,,"ESPN gives no country; the same building as 10660"
+10660,Paris,France,,,,,ESPN gives no country
+11593,Berlin,Germany,,,,,ESPN gives no country
+3713,,,,38.99694,-104.84222,,"Falcon Stadium; the Census Gazetteer has no match for ESPN's city (USAF Academy)"
+3885,,,,43.5109,-83.9544,,"Saginaw Valley State's stadium; the Census Gazetteer has no match for ESPN's city (University Center)"
+4422,,,,34.2886,-85.1893,,"Berry College campus; the Census Gazetteer has no match for ESPN's city (Mount Berry)"
+5808,,,,41.9904,-70.9751,,"Bridgewater State campus; the Census Gazetteer has no match for ESPN's city"
+5831,,,,42.0834,-71.3967,,"Dean College campus; the Census Gazetteer has no match for ESPN's city"
+6075,,,,42.0573,-71.0824,,"Stonehill College's stadium; the Census Gazetteer has no match for ESPN's city (North Easton)"
+1824,,,,42.3663,-71.0622,,"TD Garden; the building's own point (Wikidata has no match on ESPN's name)"
+1845,,,,39.9011,-75.1719,,"Xfinity Mobile Arena; the building's own point (Wikidata has no match on ESPN's name)"
+2029,,,,44.9794,-93.2761,,"Target Center; the building's own point (Wikidata has no match on ESPN's name)"
+1893,,,,35.225,-80.8392,,"Spectrum Center; the building's own point (Wikidata has no match on ESPN's name)"
+985,,,,29.9489,-90.0819,,"Smoothie King Center; the building's own point (Wikidata has no match on ESPN's name)"
+1396,,,,27.9428,-82.4519,,"Benchmark International Arena; the building's own point (Wikidata has no match on ESPN's name)"
+782,,,,47.6522,-122.3012,,"Alaska Airlines Arena; the building's own point (Wikidata has no match on ESPN's name)"
+2115,,,,29.583,-98.619,,"UTSA Convocation Center; the building's own point (Wikidata has no match on ESPN's name)"
+2167,,,,38.827,-77.309,,"EagleBank Arena; the building's own point (Wikidata has no match on ESPN's name)"
+3712,,,,30.3239,-81.6375,,"EverBank Stadium; the building's own point (Wikidata has no match on ESPN's name)"
+7097,,,,27.44,-82.6,,"IMG Academy; the building's own point (Wikidata has no match on ESPN's name)"
+6282,,,,33.645,-84.457,,"Gateway Center; the building's own point (Wikidata has no match on ESPN's name)"
+16,,,,44.9739,-93.2581,,"the Metrodome; the building's own point (Wikidata has no match on ESPN's name)"
+1475,,,,41.5925,-93.6211,,"Wells Fargo Arena; the building's own point (Wikidata has no match on ESPN's name)"
+24,,,,37.7136,-122.3861,,"Candlestick Park; the building's own point (Wikidata has no match on ESPN's name)"
+2935,,,,29.4275,-98.4405,,"Freeman Coliseum; the building's own point (Wikidata has no match on ESPN's name)"
+50,,,,39.7439,-105.02,,"the Broncos' stadium; the building's own point (Wikidata has no match on ESPN's name)"
+6029,,,,50.1047,14.4936,,"the O2 Arena in Prague; the building's own point (Wikidata has no match on ESPN's name)"
+7696,,,,52.5147,13.2395,,"Olympiastadion; the building's own point (Wikidata has no match on ESPN's name)"
+1875,,,,50.0686,8.6453,,"Waldstadion; the building's own point (Wikidata has no match on ESPN's name)"
+11930,,,,48.2188,11.6247,,"the same building as 1775; the building's own point (Wikidata has no match on ESPN's name)"
+1353,,,,40.4531,-3.6883,,"Santiago Bernabeu; the building's own point (Wikidata has no match on ESPN's name)"
+8748,,,,-23.5453,-46.4742,,"Corinthians Arena; the building's own point (Wikidata has no match on ESPN's name)"
+12008,,,,51.2616,6.8131,,"Merkur Spiel-Arena; the building's own point (Wikidata has no match on ESPN's name)"

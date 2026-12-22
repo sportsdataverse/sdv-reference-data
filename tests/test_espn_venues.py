@@ -32,20 +32,21 @@ def test_contract():
     assert espn.validate(t) == []
     assert dict(t.schema) == espn.SCHEMA
     hosted = t.filter(pl.col("n_games") > 0)
-    assert hosted.height > 800
-    assert set(t["leagues"].str.split(",").explode().unique()) == {"mbb", "wbb"}
-    assert t["first_season"].min() <= 2002
+    assert hosted.height > 1700
+    assert set(t["leagues"].str.split(",").explode().unique()) == set(espn.LEAGUES)
+    assert t["first_season"].min() == 2001
 
 
 def test_every_game_with_a_site_is_counted():
-    """n_games sums to the schedules' games that have a venue or a (non-neutral) home venue."""
+    """n_games sums to the schedules' games that have a venue or a (non-neutral) home venue; the one game at ESPN's
+    template venue (763, "STADIUM_NAME") has none."""
     sched = read_json_gz(espn.RAW / "schedule_venues.json.gz")
     want = sum(
         g[-1]
         for lg in sched.values()
         for ss in lg.values()
         for g in ss["games"]
-        if g[0] or (g[1] and not g[2])
+        if "763" not in g[:2] and (g[0] or (g[1] and not g[2]))
     )
     assert table()["n_games"].sum() == want
 
@@ -61,6 +62,34 @@ def test_known_elevations():
     # New Orleans arenas sit at or just below sea level
     nola = table().filter((pl.col("city") == "New Orleans") & (pl.col("n_games") > 0))
     assert nola.height >= 3 and nola["elevation_m"].max() < 20
+
+
+def test_venues_abroad_are_where_the_games_were():
+    """Accor Arena, Arena CDMX, London's and Prague's O2 Arenas, the 2020 WNBA site and Melbourne's cricket ground."""
+    sites = {
+        "10660": ("FR", "Europe/Paris", 48.8, 2.4),
+        "5779": ("MX", "America/Mexico_City", 19.4, -99.1),
+        "2590": ("GB", "Europe/London", 51.5, 0.0),
+        "6029": ("CZ", "Europe/Prague", 50.1, 14.5),
+        "7097": ("US", "America/New_York", 27.4, -82.5),
+        "9119": ("AU", "Australia/Melbourne", -37.8, 145.0),
+    }
+    for venue_id, (country, tz, lat, lon) in sites.items():
+        v = venue(venue_id)
+        assert (v["country"], v["tz"]) == (country, tz), venue_id
+        assert espn.haversine_km(lat, lon, v["latitude"], v["longitude"]) < 25, venue_id
+    # Mexico City is the highest site abroad, at about 2,240 m
+    assert 2200 < venue("5779")["elevation_m"] < 2300
+
+
+def test_a_common_name_matches_only_near_its_city():
+    """Tiger Stadium (LA) is LSU's; Alumni Field (Westfield, MA) is not the field 33 km away in Amherst."""
+    assert venue("3958")["geo_source"] == "wikidata"
+    assert venue("6144")["geo_source"] == "census_place"
+
+
+def test_espns_template_venue_is_dropped():
+    assert table().filter(pl.col("venue_id") == "763").is_empty()
 
 
 def test_time_zones_follow_the_point():
@@ -105,5 +134,7 @@ def test_name_folding():
         espn.norm_venue("Bud Walton Arena & Fieldhouse")
         == "bud walton arena and fieldhouse"
     )
+    assert espn.norm_venue("Rice-Eccles Stadium") == espn.norm_venue("Rice\u2013Eccles Stadium")
+    assert espn.norm_venue("Tiger Stadium (LA)") == "tiger stadium"
     assert espn.norm_place("St. Louis") == "saint louis"
     assert espn.norm_place("Ft. Worth") == "fort worth"
