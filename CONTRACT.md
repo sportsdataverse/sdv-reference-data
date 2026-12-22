@@ -271,8 +271,11 @@ On top of the legs, the build, in order:
    ESPN athlete that the same normalized name + hometown + high school carries in other seasons (`person_key`). All three
    parts are needed, and these give nothing: a key on two roster ids in any season, a key on two athletes in the matched
    or dropped rows, two misses of one season landing on one athlete, an athlete that already has an NCAA id that season,
-   and an id that an override set or an earlier step dropped or matched. Measured 2026-12-22: 3,499 football rows, 72
-   women's and 47 men's, most of them football teams with no ESPN roster that season (`no_espn_players`). Hiding each
+   an id that an override set or an earlier step dropped or matched, and a player whose name ESPN lists on that team
+   that season only under another athlete id (ESPN gives some players a second id). A miss the leg calls `ambiguous`
+   can match this way, because the hometown and school settle what the name alone could not (9 football, 7 women's and 4
+   men's rows). Measured 2026-12-22: 3,490 football rows, 72 women's and 47 men's, most of them football teams with no
+   ESPN roster that season (`no_espn_players`). Hiding each
    matched row and predicting it from the player's other seasons gives the right athlete for 99.7% of football rows
    (65,523 of 65,704), 99.7% of women's and 99.6% of men's. Of the football rows whose athlete is on an ESPN roster that
    season, 133 of 137 are on the same team; the other four are listed under the same name on another team.

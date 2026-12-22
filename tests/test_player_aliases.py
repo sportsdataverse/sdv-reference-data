@@ -141,9 +141,9 @@ def _ncaa(season, team, athlete, pid, method="name_jersey"):
 
 def test_person_key_rules_on_a_synthetic_league(monkeypatch, tmp_path):
     """An NCAA miss takes the athlete of the same name + hometown + high school in another season, and nothing less."""
-    ann, bob, cal, dee, eve, fay, gus, hal, ida, jan, kay, lee, mia = (
+    ann, bob, cal, dee, eve, fay, gus, hal, ida, jan, kay, lee, mia, nia, ona, pam = (
         (n, f"{n} City, OH", f"{n} HS") for n in ("Ann Ito", "Bob Orr", "Cal Poe", "Dee Roy", "Eve Sun", "Fay Tam", "Gus Uhl", "Hal Vox", "Ida Wu", "Jan Yee",
-        "Kay Zed", "Lee Abt", "Mia Bly"))  # fmt: skip
+        "Kay Zed", "Lee Abt", "Mia Bly", "Nia Cox", "Ona Day", "Pam Eck"))  # fmt: skip
     rows, people = [], []
 
     def add(season, team, athlete, pid, person, method="name_jersey"):
@@ -186,26 +186,38 @@ def test_person_key_rules_on_a_synthetic_league(monkeypatch, tmp_path):
     add(2024, "1", "m1", "p32", mia)
     add(2025, "1", None, "p33", mia)
     people.append((2025, "p33", mia[0], "Elsewhere, TX", mia[2]))  # one roster id under two keys
+    add(2024, "1", "n1", "p34", nia)
+    add(2025, "1", None, "p35", nia)  # ESPN lists her on team 1 in 2025, but only as n2
+    add(2024, "1", "o1", "p36", ona)
+    add(2025, "1", None, "p37", ona)  # ESPN lists two of that name, and the key says which one
+    add(2024, "1", "q1", "p38", pam)
+    add(2025, "1", None, "p39", pam)
+    rows[-1]["source_team_id"] = "n2"  # the NCAA crosswalk gives this NCAA team to ESPN team 2
+    espn = pl.DataFrame([("1", "n2", nia[0]), ("1", "o1", ona[0]), ("1", "o2", ona[0])],
+                        schema=["espn_team_id", "espn_athlete_id", "espn_full_name"], orient="row")  # fmt: skip
     rows.append({**_ncaa(2025, "1", None, "p25"), "source": "fox"})  # another source's miss is left alone
     people.append((2025, "p25", *ida))
 
     monkeypatch.setattr(player_aliases, "legs", lambda league: pl.DataFrame(rows, schema=player_aliases.LONG))
-    monkeypatch.setattr(player_aliases, "_ncaa_teams", lambda league: None)
+    teams = pl.DataFrame([(s, f"n{t}", t) for s in (2023, 2024, 2025) for t in ("1", "2", "9")],
+                         schema={"season": pl.Int32, "source_team_id": pl.Utf8, "xw_team": pl.Utf8}, orient="row")  # fmt: skip
+    monkeypatch.setattr(player_aliases, "_ncaa_teams", lambda league: teams)
     monkeypatch.setattr(player_aliases, "RAW", tmp_path / "raw")
     df = pl.DataFrame(people, schema=["season", "ncaa_player_id", "player_name", "hometown", "high_school"], orient="row")
     for (season,), part in df.partition_by("season", as_dict=True).items():
         player_aliases._snapshot("mbb", f"people_ncaa_{season}.csv.gz", part.drop("season"), "test")
+    player_aliases._snapshot("mbb", "mbb_player_crosswalk_2025.csv.gz", espn, "test")
     (tmp_path / "player_overrides.csv").write_text(
         "league,source,source_player_id,athlete_id,verified_by,note\nmbb,ncaa,p20,,x,y\n")
     monkeypatch.setattr(player_aliases, "CURATED", tmp_path)
     hub = pl.DataFrame([(s, t, "espn") for s in (2023, 2024, 2025) for t in ("1", "2")],
                        schema={"season": pl.Int32, "team_id": pl.Utf8, "team_id_source": pl.Utf8}, orient="row")  # fmt: skip
     aliases, unmatched, _ = player_aliases.build("mbb", hub, pl.DataFrame())
-    got = aliases.filter(pl.col("match_method") == "person_key")
+    got = aliases.filter(pl.col("match_method") == "person_key").sort("source_player_id")
     assert got.select("source", "source_player_id", "athlete_id", "team_id", "source_team_id", "valid_from", "match_confidence").rows() == [
-        ("ncaa", "p2", "a1", "2", "n2", 2025, None)]  # fmt: skip
+        ("ncaa", "p2", "a1", "2", "n2", 2025, None), ("ncaa", "p37", "o1", "1", "n1", 2025, None)]  # fmt: skip
     assert set(unmatched["source_player_id"]) == {"p3", "p5", "p8", "p10", "p11", "p14", "p15", "p16", "p18", "p20", "p22", "p23", "p25",
-                                                  "p28", "p29", "p31", "p33"}
+                                                  "p28", "p29", "p31", "p33", "p35", "p39"}
 
 
 @pytest.mark.parametrize(("league", "rows"), [("cfb", 3_400), ("wbb", 60), ("mbb", 40)])

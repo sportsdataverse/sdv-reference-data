@@ -308,7 +308,10 @@ def _fetch_ncaa_people(league: str) -> None:
     repo = Path(os.environ.get(env, default))
     shift = 1 if lg == "mfb" else 0  # as in _fetch_ncaa
     name = "player_name" if lg == "mfb" else "clean_name"
-    for path in _git(repo, "ls-tree", "--name-only", "origin/main", f"{lg}/rosters/parquet/").decode().split():
+    paths = _git(repo, "ls-tree", "--name-only", "origin/main", f"{lg}/rosters/parquet/").decode().split()
+    if not paths:
+        raise ValueError(f"{repo.name}: no {lg}/rosters/parquet/ on origin/main")
+    for path in paths:
         df = pl.read_parquet(io.BytesIO(_git(repo, "show", f"origin/main:{path}")))
         df = df.select(
             pl.col("player_id").cast(pl.Utf8).alias("ncaa_player_id"), pl.col(name).cast(pl.Utf8).alias("player_name"),
@@ -630,11 +633,30 @@ def _person_keys(league: str) -> pl.DataFrame:
     return keys.filter(one_key).join(shared, on=PERSON_KEY, how="anti")
 
 
-def _person_carry(rows: pl.DataFrame, dropped: pl.DataFrame, misses: pl.DataFrame, keys: pl.DataFrame) -> pl.DataFrame:
+def _espn_names(league: str) -> pl.DataFrame:
+    """(season, team_id, _name) -> _listed, the ESPN athletes of that normalized name the snapshots list on the team."""
+    files = [f for _, stem in XWALKS.get(league, []) for f in _season_files(league, stem)]
+    if league in ROSTERS:
+        files += _season_files(league, "espn_roster")
+    parts = []
+    for season, path in files:
+        df = _read(path)
+        name = next(c for c in ("espn_full_name", "espn_player_name", "full_name", "name") if c in df.columns)
+        x = "espn_" if "espn_team_id" in df.columns else ""
+        parts.append(df.select(pl.lit(season).cast(pl.Int32).alias("season"), _clean(f"{x}team_id").alias("team_id"),
+                               _clean(f"{x}athlete_id").alias("athlete_id"), _norm_name(name).alias("_name")))  # fmt: skip
+    if not parts:
+        return pl.DataFrame(schema={"season": pl.Int32, "team_id": pl.Utf8, "_name": pl.Utf8, "_listed": pl.List(pl.Utf8)})
+    return pl.concat(parts).drop_nulls().group_by("season", "team_id", "_name").agg(pl.col("athlete_id").unique().alias("_listed"))
+
+
+def _person_carry(rows: pl.DataFrame, dropped: pl.DataFrame, misses: pl.DataFrame, keys: pl.DataFrame,
+                  names: pl.DataFrame) -> pl.DataFrame:  # fmt: skip
     """NCAA misses matched to the one ESPN athlete their person key carries in other seasons' matched rows. stats.ncaa.org
     ids are new every season, so `propagated` can't link a player's seasons; the key does. A key on two athletes (a
-    dropped row's athlete counts), two misses of a season on one athlete, and an athlete that already has an NCAA id
-    that season give nothing."""
+    dropped row's athlete counts), two misses of a season on one athlete, an athlete that already has an NCAA id that
+    season, and a team where ESPN lists that name only under another athlete id (ESPN gives some players a second id)
+    give nothing."""
     on = ["season", "source_player_id"]
     seen = pl.concat([rows.with_columns(pl.lit(True).alias("_kept")), dropped.with_columns(pl.lit(False).alias("_kept"))])
     known = (
@@ -645,6 +667,8 @@ def _person_carry(rows: pl.DataFrame, dropped: pl.DataFrame, misses: pl.DataFram
     )  # fmt: skip
     return (
         misses.filter(pl.col("source") == "ncaa").drop("athlete_id").join(keys, on=on).join(known, on=PERSON_KEY)
+        .join(names, on=["season", "team_id", "_name"], how="left")
+        .filter(pl.col("_listed").is_null() | pl.col("_listed").list.contains(pl.col("athlete_id")))
         .join(rows.select("season", "source", "athlete_id"), on=["season", "source", "athlete_id"], how="anti")
         .filter(pl.col("source_player_id").n_unique().over("season", "athlete_id") == 1)
         .with_columns(pl.lit("person_key").alias("match_method"), pl.lit(None, pl.Float64).alias("match_confidence"),
@@ -988,7 +1012,10 @@ def build(
         gone = pl.concat(drops[1:], how="diagonal_relaxed").select(list(LONG))
         settled = pl.concat([rows, gone]).select(pid).unique()
         open_ = misses.filter(in_hub() & (pl.col("match_method").fill_null("") != "override")).join(settled, on=pid, how="anti")
-        carried = pl.concat([carried, by_key := _person_carry(rows, gone, open_, _person_keys(league))])
+        if xw is not None:  # step 2's NCAA team check, on a row that had no athlete then
+            open_ = open_.join(xw.rename({"xw_team": "team_id"}), on=["season", "source_team_id", "team_id"], how="semi")
+        by_key = _person_carry(rows, gone, open_, _person_keys(league), _espn_names(league))
+        carried = pl.concat([carried, by_key])
         rows = pl.concat([rows, by_key])
     left = pl.concat(drops, how="diagonal_relaxed").select(list(LONG)).join(carried.select("season", *pid), on=["season", *pid], how="anti")
 
