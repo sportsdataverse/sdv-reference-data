@@ -93,3 +93,14 @@ def test_dbu_keeps_its_espn_id_after_espn_renames_the_abbreviation(monkeypatch):
                         if path.name == "espn_teams.csv.gz" else real(path))  # fmt: skip
     dbu = xw.build(hints={}).filter(pl.col("ncaa_team") == "DBU")
     assert dbu.height >= 14 and set(dbu["espn_team_id"]) == {"263"} and set(dbu["match_method"]) == {"alias"}
+
+
+def test_every_season_has_its_stats_ncaa_org_team_ids():
+    """2019 once shipped 148 of its 300 rows without the season team id, which hid half its teams from every join."""
+    missing = (
+        built()
+        .group_by("season")
+        .agg(pl.col("ncaa_season_team_id").null_count())
+        .sort("season")
+    )
+    assert missing["ncaa_season_team_id"].max() <= 2, missing.rows()
