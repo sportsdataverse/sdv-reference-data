@@ -97,10 +97,8 @@ def test_dbu_keeps_its_espn_id_after_espn_renames_the_abbreviation(monkeypatch):
 
 def test_every_season_has_its_stats_ncaa_org_team_ids():
     """2019 once shipped 148 of its 300 rows without the season team id, which hid half its teams from every join."""
-    missing = (
-        built()
-        .group_by("season")
-        .agg(pl.col("ncaa_season_team_id").null_count())
-        .sort("season")
-    )
-    assert missing["ncaa_season_team_id"].max() <= 2, missing.rows()
+    ids = built().select("season", "ncaa_team", "ncaa_season_team_id")
+    missing = set(ids.filter(pl.col("ncaa_season_team_id").is_null()).select("season", "ncaa_team").rows())
+    fdu = {(y, "Fairleigh Dickinson") for y in range(2010, 2023) if y != 2019}  # the lookup has no FDU id then
+    assert missing == fdu | {(2019, "Akron"), (2019, "Boise St.")}  # neither played in 2019
+    assert not ids.drop_nulls().select("ncaa_season_team_id").is_duplicated().any()
