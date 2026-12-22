@@ -50,13 +50,15 @@ SOURCE = os.environ.get(
 )
 FIRST_SEASON = 1982
 ESPN_FIRST_SEASON = 2026  # the cross-check's first season (ESPN core college-softball groups, probed 2026-11-02)
-# ESPN core college-softball conference ids -> SDV slugs: the 2026 tree lists only these ten D-I conferences
+# ESPN core college-softball conference ids -> SDV slugs: the 2026 tree lists only these D-I conferences.
+# 47 appeared in December 2026 holding Oregon State alone, a WCC affiliate through 2026 (ncaa_softball_rollforward.csv)
 ESPN_GROUPS = {
     "59": "american",
     "40": "acc",
     "65": "asun",
     "49": "big-ten",
     "45": "big-12",
+    "47": "pac-12",
     "60": "cusa",
     "64": "mountain-west",
     "32": "sec",

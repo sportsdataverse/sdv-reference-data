@@ -123,10 +123,12 @@ def test_2026_rolled_forward(t):
 
 
 def test_2026_agrees_with_espn(t):
-    """ESPN's core groups (ten D-I conferences) list every team the rolled-forward rows put in them, and no other."""
+    """ESPN's core groups list every team the rolled-forward rows put in them, and no other, but for Oregon State (528):
+    ESPN files it under the Pac-12 it rejoins for 2027; it played 2026 in the WCC (curated, cited)."""
     org = t["team_group_seasons"].filter((pl.col("season") == 2026) & (pl.col("team_id_source") == "ncaa_org"))
     checked = org.filter(pl.col("sources_agree").is_not_null())
-    assert checked.height > 110 and checked["sources_agree"].all()
+    assert checked.height > 110 and checked.filter(~pl.col("sources_agree"))["team_id"].to_list() == ["528"]
+    assert conf(t, "528", 2026) == f"{L}:wcc"
     assert t["team_group_seasons"].filter(pl.col("season") < 2026)["sources_agree"].null_count() == (
         t["team_group_seasons"].filter(pl.col("season") < 2026).height
     )

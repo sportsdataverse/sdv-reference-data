@@ -65,7 +65,7 @@ college-baseball and -softball ids reuse other schools' NCAA org ids.
 takes its stats.ncaa.org baseball 2026 conference and division where its softball and baseball shared both in 2025
 (NCAA conf_ids are cross-sport), else keeps 2025's; `curated/ncaa_softball_rollforward.csv` (cited) corrects the rest.
 Each 2026 row's `notes` says which. Programs new in 2026 are missing. 2026 `sources_agree` compares the rows with
-ESPN's core college-softball groups (ten D-I conferences, `raw/ncaa_softball/espn/`); null outside them.
+ESPN's core college-softball groups (eleven D-I conferences, `raw/ncaa_softball/espn/`); null outside them.
 
 | column | type | |
 |---|---|---|
