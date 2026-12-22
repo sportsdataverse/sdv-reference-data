@@ -72,7 +72,8 @@ def _get_rest_all(path: str, query: str, sort: list[str], session: requests.Sess
 
     Raises if the rows gathered don't add up to the API's own `total`, or repeat a sort key (a page served twice, or a
     row shifting between pages), so a truncated listing never lands in raw/."""
-    order = urllib.parse.quote(json.dumps([{"property": p, "direction": "ASC"} for p in sort]))
+    # compact JSON: the API answers 400 "SORT" to one with spaces (seen 2026-12-21)
+    order = urllib.parse.quote(json.dumps([{"property": p, "direction": "ASC"} for p in sort], separators=(",", ":")))
     rows: list[dict] = []
     while True:
         page = _get(f"{REST}/{path}?{query + '&' if query else ''}sort={order}&limit={REST_PAGE}&start={len(rows)}", session)
@@ -84,6 +85,13 @@ def _get_rest_all(path: str, query: str, sort: list[str], session: requests.Sess
     if len({tuple(r[p] for p in sort) for r in rows}) != len(rows):
         raise ValueError(f"nhl: stats {path} repeated a {sort} key across its pages")
     return rows
+
+
+def _summary_query(season_ids: list[int]) -> str:
+    """Regular-season team summaries over every season. Since 2026-12-21 the API answers 400 unless the expression
+    has a season range, upper bound first: without one "MISSING_RANGE", with the lower bound first "CANONICAL_ORDER"."""
+    exp = f"gameTypeId=2 and seasonId<={max(season_ids)} and seasonId>={min(season_ids)}"
+    return f"isAggregate=false&isGame=false&cayenneExp={urllib.parse.quote(exp)}"
 
 
 def fetch() -> None:
@@ -115,7 +123,7 @@ def fetch() -> None:
         if rows:
             standings[str(x["id"])] = keep(rows)
         print(f"standings {x['id']}: {len(rows)} teams", flush=True)
-    summary = _get_rest_all("team/summary", "isAggregate=false&isGame=false&cayenneExp=gameTypeId=2", ["seasonId", "teamId"], s)
+    summary = _get_rest_all("team/summary", _summary_query([x["id"] for x in seasons]), ["seasonId", "teamId"], s)
     teams = _get_rest_all("team", "", ["id"], s)
     write_json_gz(path, {"seasons": seasons, "standings": standings})
     write_json_gz(

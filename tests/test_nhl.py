@@ -2,6 +2,7 @@
 
 import re
 import shutil
+import urllib.parse
 from functools import cache
 from types import SimpleNamespace
 
@@ -246,6 +247,7 @@ class _CappedStatsApi:
 
     def get(self, url, headers=None, timeout=None):
         self.calls += 1
+        assert " " not in urllib.parse.unquote(url).split("sort=")[1], "the API answers 400 to a sort with spaces"
         start = int(re.search(r"[?&]start=(\d+)", url)[1])
         data = [] if self.stop_after is not None and start >= self.stop_after else self.rows[start : start + self.cap]
         body = {"data": data, "total": len(self.rows)}
@@ -259,6 +261,12 @@ def test_stats_listing_pages_past_the_100_row_cap(monkeypatch):
     rows = nhl._get_rest_all("team/summary", "cayenneExp=gameTypeId=2", ["seasonId", "teamId"], api)
     assert len(rows) == 1791 and len({r["teamId"] for r in rows}) == 1791
     assert api.calls == 18
+
+
+def test_summary_query_bounds_the_seasons_upper_bound_first():
+    # 2026-12-21: the API answers 400 without a season range, and with the lower bound first
+    q = urllib.parse.parse_qs(nhl._summary_query([20252026, 19171918, 20262027]))
+    assert q["cayenneExp"] == ["gameTypeId=2 and seasonId<=20262027 and seasonId>=19171918"]
 
 
 def test_stats_listing_short_of_its_total_raises(monkeypatch):
