@@ -117,10 +117,15 @@ of every season in `raw/` is about 11,300 requests.
     re-uploaded seasons only, by digest), nfl-raw's
     `players_*.json`, and every `{lg}/xwalk/espn_athlete_id/*.json` on `origin/main` of the NCAA raw repos
     ($SDV_NCAA_MBB_HOOPS_RAW, $SDV_NCAA_WBB_HOOPS_RAW, $SDV_NCAA_MFB_FOOTBALL_RAW; defaults `/mnt/sdv_repos/<repo>`).
-    No stats.ncaa.org request. A build that fails the match-rate gate names the (league, source, season): find what
-    the source lost (`{league}_player_aliases_rates.csv`, the unmatched CSV's reasons) and fix the leg; never lower a
-    floor. When a season completes, add its floor row (one point under its measured rate) to
-    `curated/player_match_floors.csv` in a PR
+    No stats.ncaa.org request. Men's basketball recruit lists (`raw/player_aliases/mbb/on3_recruits_{class}.csv.gz`)
+    are **not stage 10**: once a year, add the new class to `CLASSES` in `sdv_reference/recruit_lists.py` and run
+    `uv run --frozen python -m sdv_reference.recruit_lists` by hand from a residential machine (a class already in raw/
+    is skipped; delete its file to read it again). It reads On3 only, as an ordinary client, one request every 2
+    seconds, and stops at the first refusal. Never collect from 247Sports.
+    A build that fails the match-rate gate names the (league, source, season): find what the source lost
+    (`{league}_player_aliases_rates.csv`, the unmatched CSV's reasons) and fix the leg; never lower a floor.
+    When a season completes, add its floor row (one point under its measured rate) to `curated/player_match_floors.csv`
+    in a PR
   - NCAA baseball / softball crosswalks: one ESPN request each (the college-baseball / -softball team list) per
     stage 10; the NCAA side is the league's snapshot, so each rebuilds whenever its league changes, and stage 30
     republishes the league when its crosswalk changes (the league's ESPN-keyed rows come from it). Softball works the

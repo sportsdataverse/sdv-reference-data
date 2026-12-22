@@ -189,7 +189,7 @@ Sources by league:
 | nfl | fox, yahoo, cbs (nfl-raw `players_{fox,yahoo,cbs}.json`, matched rows only) |
 | cfb | cbs, yahoo (`cfb_players_crosswalk`, 2016-26; Fox and most Yahoo are null there: sportsdataverse-py#1019), fox, yahoo (`cfb_rosters_crosswalk`, 2026), ncaa (ncaa-mfb-football-raw; its academic-year key is shifted to the fall season), sports247, on3 (recruits, classes 2014 on: matched here, see below) |
 | nba, wnba | nba_stats / wnba_stats, fox, yahoo (`{lg}_player_crosswalk`; `match_method` describes the Stats leg) |
-| mbb | fox, yahoo, kenpom (`mbb_player_crosswalk`, 2004-27; `match_method` describes the Fox leg), torvik (barttorvik.com `getadvstats.php`, 2008-27, matched here: see below), ncaa (ncaa-mbb-hoops-raw, 2010-26) |
+| mbb | fox, yahoo, kenpom (`mbb_player_crosswalk`, 2004-27; `match_method` describes the Fox leg), torvik (barttorvik.com `getadvstats.php`, 2008-27, matched here: see below), ncaa (ncaa-mbb-hoops-raw, 2010-26), on3, sports247 (recruits, classes 2014 on: matched here, see below) |
 | wbb | fox, yahoo (`wbb_player_crosswalk`, 2014-22, 2025-26), ncaa (ncaa-wbb-hoops-raw, 2010-27) |
 
 The NCAA leg is the raw repos' stage-07 map (sdv-py `scrape/ncaa/espn_player_xwalk.py`): each stats.ncaa.org roster
@@ -241,6 +241,15 @@ duplicates of the same name (CFBD's is kept). The row's season is the class year
 maps are candidates (the 2026-11-03 directory capture: 151 programs, FBS and some FCS), so the rate is over those;
 the `sports247` rate counts only the candidates whose On3 record carries a 247 link (On3 lists fewer of them from the
 2023 class on: 707 of 2,546 candidates in 2025).
+
+The MBB recruit legs use the same rules on ESPN's rosters alone (`mbb_player_crosswalk`, every season published), as no
+CFBD list exists for basketball: every match is `roster_name`. On3's lists (`raw/player_aliases/mbb/`, classes 2014-26,
+captured 2026-12-22 by `sdv_reference/recruit_lists.py`) are a hand capture. The row's season is the class year + 1, the
+ending year of the freshman season. Measured on those classes: 3,299 of 3,512 candidates matched (93.9%). Of the 213
+others, 104 have no ESPN player of that name (nicknames, spellings) and 56 only on another team; the rest are on the
+team but joined it before or two or more seasons after the class, or share the name with an ESPN duplicate. On3 links a
+247 id to fewer recruits from the 2023 class on, as in football. The 2027 season (class 2026) gets its floor once it is
+complete.
 
 On top of the legs, the build, in order:
 1. **Overrides.** `curated/player_overrides.csv` (`league, source, source_player_id, athlete_id, verified_by, note`)

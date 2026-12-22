@@ -589,6 +589,62 @@ def test_recruit_roster_tier_rules(monkeypatch, tmp_path):
     assert got["twice"][0] is None and got["twice_again"][0] is None
 
 
+def test_mbb_recruits_match_the_season_after_their_class(monkeypatch, tmp_path):
+    """No CFBD list: rosters alone, a class's first season being its year + 1 (seasons are ending years)."""
+    lg = tmp_path / "mbb"
+    lg.mkdir()
+
+    def write(name, cols, rows):
+        df = pl.DataFrame(rows, schema=dict.fromkeys(cols, pl.Utf8), orient="row")
+        (lg / name).write_bytes(team_aliases._gz_csv(df))
+
+    write(
+        "on3_recruits_2024.csv.gz",
+        ["on3_person_key", "sports247_player_id", "name", "position", "status", "on3_org_key", "on3_org_name"],
+        [
+            (key, s247, name, "SF", "Enrolled", "7494", "Duke Blue Devils")
+            for key, s247, name in (("o1", "s1", "New Freshman"), ("o2", None, "Class Year"), ("o3", None, "Two Later"))
+        ],
+    )
+    cols = ["espn_team_id", "espn_athlete_id", "espn_full_name"]
+    write("mbb_player_crosswalk_2024.csv.gz", cols, [("150", "a2", "Class Year")])
+    write("mbb_player_crosswalk_2025.csv.gz", cols, [("150", "a1", "New Freshman"), ("150", "a2", "Class Year")])
+    write("mbb_player_crosswalk_2027.csv.gz", cols, [("150", "a3", "Two Later")])
+    monkeypatch.setattr(player_aliases, "RAW", tmp_path)
+    ta = pl.DataFrame({"source": ["on3"], "id_kind": ["school"], "source_id": ["7494"], "team_id": ["150"]})
+    rows = pl.concat(player_aliases._recruit_legs("mbb", ta)).to_dicts()
+    got = {(r["source"], r["source_player_id"]): (r["season"], r["athlete_id"], r["match_method"]) for r in rows}
+    assert got == {
+        ("on3", "o1"): (2025, "a1", "roster_name"),
+        ("on3", "o2"): (2025, None, None),  # on the team the season before: not this class's recruit
+        ("on3", "o3"): (2025, None, None),
+        ("sports247", "s1"): (2025, "a1", "roster_name"),
+    }
+    assert all("year=2024" in r["evidence"] and "sportKey=2" in r["evidence"] for r in rows)
+
+
+def test_built_rows_have_one_order():
+    """No two rows tie on the sort key, so a rebuild of the same inputs writes the same bytes."""
+    key = ["athlete_id", "source", "source_player_id", "valid_from", "team_id", "source_team_id", "match_method"]
+    for league in ("cfb", "mbb"):
+        aliases, _, _ = built(league)
+        assert aliases.select(key).is_unique().all(), league
+        assert aliases.equals(aliases.sort(key, nulls_last=True)), league
+
+
+def test_built_mbb_recruits_are_espn_athletes():
+    """Real captures: 13 classes, one ESPN athlete per recruit, and players whose ids are known."""
+    aliases, _, _ = built("mbb")
+    rec = aliases.filter(pl.col("source").is_in(["on3", "sports247"]))
+    assert rec["match_method"].unique().to_list() == ["roster_name"]
+    assert rec["athlete_id"].str.contains(r"^\d+$").all()
+    assert rec.select("source", "athlete_id").is_unique().all()
+    assert rec.filter(pl.col("source") == "on3").height > 3_200
+    got = {(r["athlete_id"], r["team_id"], r["valid_from"]) for r in rec.filter(pl.col("source") == "sports247").to_dicts()}
+    # Zion Williamson (class 2018) and Cooper Flagg (class 2024), both Duke
+    assert {("4395628", "150", 2019), ("5041939", "150", 2025)} <= got
+
+
 def test_built_cfb_recruits_are_espn_athletes():
     """No CFBD placeholder (negative) id, and no ESPN athlete on two recruits of one source."""
     aliases, _, _ = built("cfb")
