@@ -43,7 +43,7 @@ DISTANCES = {
 SCHEMA: dict[str, pl.DataType] = {
     "league": pl.Utf8,
     "season": pl.Int32,
-    "venue_id": pl.Utf8,
+    "venue_id": pl.Int64,
     "venue_name": pl.Utf8,
     "retro_park_id": pl.Utf8,
     **{c: pl.Int32 for c in DISTANCES.values()},
@@ -142,7 +142,7 @@ def _apply_overrides(df: pl.DataFrame) -> pl.DataFrame:
     df = df.with_columns(notes=pl.lit(None, pl.Utf8))
     keys = ["venue_id", "valid_from", "valid_to", "source", "notes"]
     for (vid, lo, hi, source, why), rows in cur.group_by(keys, maintain_order=True):
-        hit = (pl.col("venue_id") == vid) & pl.col("season").is_between(
+        hit = (pl.col("venue_id") == int(vid)) & pl.col("season").is_between(
             int(lo), int(hi or 9999)
         )
         new = {
@@ -196,7 +196,7 @@ def build() -> pl.DataFrame:
             rows.append(
                 {
                     "season": int(season),
-                    "venue_id": str(v["id"]),
+                    "venue_id": v["id"],
                     "venue_name": v["name"],
                     "retro_park_id": v["retrosheet"],
                     **{c: f.get(k) for k, c in DISTANCES.items()},
