@@ -1037,10 +1037,14 @@ def build(
         ruled = pl.col("match_method").fill_null("") == "override"  # a blank override: someone checked, no athlete
         by_key = _person_carry(rows, gone, open_.filter(~ruled), keys_, names)
         if ov.height:
-            # a blank override of an id its leg never matched has to withdraw a person_key match, or it changes nothing
-            idle = have.filter((pl.col("source") == "ncaa") & pl.col("athlete_id").is_null() & (pl.col("_a").list.len() == 0)).join(
-                _person_carry(rows, gone, open_, keys_, names), on=pid, how="anti")  # fmt: skip
-            assert idle.height == 0, f"{league}: player overrides that change nothing: {idle.select(pid).rows()}"
+            # a blank override of an id its leg never matched has to change this step's matches (withdraw one, or free the
+            # athlete for another id), or it changes nothing
+            blank = have.filter((pl.col("source") == "ncaa") & pl.col("athlete_id").is_null() & (pl.col("_a").list.len() == 0))
+            others = open_.filter(~ruled | pl.col("source_player_id").is_in(blank["source_player_id"].implode()))
+            matched = {i: set(_person_carry(rows, gone, others.filter(pl.col("source_player_id") != i), keys_, names)
+                              .select("season", "source_player_id").rows()) for i in ["", *blank["source_player_id"]]}  # fmt: skip
+            idle = [("ncaa", i) for i in blank["source_player_id"] if matched[i] == matched[""]]
+            assert not idle, f"{league}: player overrides that change nothing: {idle}"
         carried = pl.concat([carried, by_key])
         rows = pl.concat([rows, by_key])
     left = pl.concat(drops, how="diagonal_relaxed").select(list(LONG)).join(carried.select("season", *pid), on=["season", *pid], how="anti")

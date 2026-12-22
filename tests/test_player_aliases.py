@@ -143,9 +143,9 @@ def _ncaa(season, team, athlete, pid, method="name_jersey"):
 
 def test_person_key_rules_on_a_synthetic_league(monkeypatch, tmp_path):
     """An NCAA miss takes the athlete of the same name + hometown + high school in another season, and nothing less."""
-    ann, bob, cal, dee, eve, fay, gus, hal, ida, jan, kay, lee, mia, nia, ona, pam, ray, sky, tao = (
+    ann, bob, cal, dee, eve, fay, gus, hal, ida, jan, kay, lee, mia, nia, ona, pam, ray, sky, tao, una, vic = (
         (n, f"{n} City, OH", f"{n} HS") for n in ("Ann Ito", "Bob Orr", "Cal Poe", "Dee Roy", "Eve Sun", "Fay Tam", "Gus Uhl", "Hal Vox", "Ida Wu", "Jan Yee",
-        "Kay Zed", "Lee Abt", "Mia Bly", "Nia Cox", "Ona Day", "Pam Eck", "Ray Fox", "Sky Gil", "Tao Hu"))  # fmt: skip
+        "Kay Zed", "Lee Abt", "Mia Bly", "Nia Cox", "Ona Day", "Pam Eck", "Ray Fox", "Sky Gil", "Tao Hu", "Una Io", "Vic Jax"))  # fmt: skip
     rows, people = [], []
 
     def add(season, team, athlete, pid, person, method="name_jersey"):
@@ -205,6 +205,15 @@ def test_person_key_rules_on_a_synthetic_league(monkeypatch, tmp_path):
     add(2024, "1", "t1", "p63", tao)
     people.append((2024, "p63", tao[0], "Elsewhere, TX", tao[2]))  # the only match of this key is an id under two keys
     add(2025, "1", None, "p64", tao)
+    add(2023, "1", "u1", "p65", una)
+    add(2024, "1", None, "p66", una)
+    add(2024, "2", None, "p67", una)  # two ids share the key in a season with neither the match nor the miss
+    add(2025, "1", None, "p68", una)
+    vic2 = ("Vick Jax", *vic[1:])
+    add(2023, "1", "v1", "p70", vic)
+    add(2024, "1", "v1", "p71", vic2)
+    add(2025, "1", None, "p72", vic)
+    add(2025, "2", None, "p73", vic2)  # two misses on one athlete, until an override rules one of them out
     espn = pl.DataFrame([("1", "n2", nia[0]), ("1", "o1", ona[0]), ("1", "o2", ona[0])],
                         schema=["espn_team_id", "espn_athlete_id", "espn_full_name"], orient="row")  # fmt: skip
     rows.append({**_ncaa(2025, "1", None, "p25"), "source": "fox"})  # another source's miss is left alone
@@ -230,12 +239,21 @@ def test_person_key_rules_on_a_synthetic_league(monkeypatch, tmp_path):
         ("ncaa", "p2", "a1", "2", "n2", 2025, None), ("ncaa", "p37", "o1", "1", "n1", 2025, None)]  # fmt: skip
     assert set(unmatched["source_player_id"]) == {"p3", "p5", "p8", "p10", "p11", "p14", "p15", "p16", "p18", "p20", "p22", "p23", "p25",
                                                   "p28", "p29", "p31", "p33", "p35", "p39",
-                                                  "p50", "p51", "p52", "p62", "p64"}
+                                                  "p50", "p51", "p52", "p62", "p64",
+                                                  "p66", "p67", "p68", "p72", "p73"}
 
-    # a blank override on a miss the key can't match changes nothing, and says so
-    (tmp_path / "player_overrides.csv").write_text("league,source,source_player_id,athlete_id,verified_by,note\nmbb,ncaa,p3,,x,y\n")
-    with pytest.raises(AssertionError, match="change nothing"):
-        player_aliases.build("mbb", hub, pl.DataFrame())
+    def with_blanks(*pids):
+        (tmp_path / "player_overrides.csv").write_text(
+            "league,source,source_player_id,athlete_id,verified_by,note\n" + "".join(f"mbb,ncaa,{p},,x,y\n" for p in pids))
+        a = player_aliases.build("mbb", hub, pl.DataFrame())[0]
+        return set(a.filter(pl.col("match_method") == "person_key").select("source_player_id", "athlete_id").rows())
+
+    base = {("p2", "a1"), ("p37", "o1")}
+    assert with_blanks("p2") == base - {("p2", "a1")}  # a blank override withdraws a match of this step
+    assert with_blanks("p72") == base | {("p73", "v1")}  # or frees the athlete for the other id
+    for nothing in (["p3"], ["p2", "p3"]):  # one the key can't match changes nothing, and says so
+        with pytest.raises(AssertionError, match=r"change nothing: \[\('ncaa', 'p3'\)\]"):
+            with_blanks(*nothing)
 
 
 def test_a_roster_that_stops_listing_schools_loses_its_snapshot(monkeypatch, tmp_path):
