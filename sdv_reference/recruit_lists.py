@@ -25,31 +25,43 @@ DELAY = float(os.environ.get("SDV_REF_RECRUIT_DELAY", "2"))
 LEAGUE = "mbb"
 CLASSES = range(2014, 2027)
 PAGE = 250
+RECHECK_PAGE = 100  # another page size moves every page break, so a recruit lost at a break shows up
 
 
-def _page(session, year: int, page: int) -> dict:
-    params = {"sportKey": pa.RECRUIT_SPORT[LEAGUE], "year": year, "page": page, "limit": PAGE}
+def _page(session, year: int, page: int, limit: int = PAGE) -> dict:
+    params = {"sportKey": pa.RECRUIT_SPORT[LEAGUE], "year": year, "page": page, "limit": limit}
     r = session.get(pa.ON3_LIST, params=params, headers={**pa.UA, "Accept": "application/json"}, timeout=120)
     if r.status_code != 200:
         raise RuntimeError(f"on3 {LEAGUE} year={year} page={page}: HTTP {r.status_code}; stopped")
     return r.json()
 
 
-def class_list(session, year: int) -> pl.DataFrame:
-    """Every recruit of one class, one row per On3 person."""
+def _read(session, year: int, limit: int = PAGE) -> tuple[list[dict], int]:
+    """Every page of one class, and the number of recruits On3 says it has."""
     rows, page, pages = [], 1, 1
     while page <= pages:
-        body = _page(session, year, page)
+        body = _page(session, year, page, limit)
         pages, count = body["pagination"]["pageCount"], body["pagination"]["count"]
         rows += [pa._on3_rows(x) for x in body["list"]]
         page += 1
         time.sleep(max(DELAY, 1.0))
-    df = pl.DataFrame(rows, schema={k: pl.Utf8 for k in pa._on3_rows({})}, strict=False).unique()
+    return rows, count
+
+
+def class_list(session, year: int) -> pl.DataFrame:
+    """Every recruit of one class, one row per On3 person. A list shorter than On3's own count is kept only when a
+    second read with other page breaks returns the same recruits: then On3 counts someone it does not list."""
+    rows, count = _read(session, year)
+    if len(rows) != count:
+        again, count2 = _read(session, year, RECHECK_PAGE)
+        ids, ids2 = ({r["on3_person_key"] for r in x} for x in (rows, again))
+        print(f"  on3 {year}: {count} counted, {len(rows)} listed; read again: {count2} counted, {len(again)} listed, "
+              f"{len(ids ^ ids2)} recruits differ", flush=True)  # fmt: skip
+        assert count2 == count and len(again) == len(rows) and ids == ids2, f"on3 {year}: shifted between reads"
+        assert 0.99 * count <= len(rows) < count, f"on3 {year}: {len(rows)} rows for {count}"
+    df = pl.DataFrame(rows, schema={k: pl.Utf8 for k in pa._on3_rows({})}, strict=False)
     ids = df["on3_person_key"]
     # the lists are live: a tie in their order can repeat a recruit on two pages and skip another
-    if len(rows) != count or ids.n_unique() != count:
-        print(f"  on3 {year}: {count} listed, {len(rows)} rows, {ids.n_unique()} ids", flush=True)
-    assert len(rows) == count and ids.n_unique() >= 0.99 * count, f"on3 {year}: the list shifted between pages"
     assert ids.is_not_null().all() and ids.is_unique().all(), f"on3 {year}: a recruit twice or with no id"
     return df
 
