@@ -311,6 +311,7 @@ def _fetch_ncaa_people(league: str) -> None:
     paths = _git(repo, "ls-tree", "--name-only", "origin/main", f"{lg}/rosters/parquet/").decode().split()
     if not paths:
         raise ValueError(f"{repo.name}: no {lg}/rosters/parquet/ on origin/main")
+    listed = set()
     for path in paths:
         df = pl.read_parquet(io.BytesIO(_git(repo, "show", f"origin/main:{path}")))
         df = df.select(
@@ -320,7 +321,17 @@ def _fetch_ncaa_people(league: str) -> None:
         if df.is_empty():
             continue
         commit = _git(repo, "log", "-1", "--format=%H", "origin/main", "--", path).decode().strip()
-        _snapshot(league, f"people_ncaa_{int(Path(path).stem) - shift}.csv.gz", df, f"{repo.name} origin/main {commit}:{path}")
+        name_out = f"people_ncaa_{int(Path(path).stem) - shift}.csv.gz"
+        _snapshot(league, name_out, df, f"{repo.name} origin/main {commit}:{path}")
+        listed.add(name_out)
+    # a season whose roster is gone, or lists no high school any more, must not keep linking players off its old snapshot
+    prov_path = RAW / league / "provenance.json"
+    prov = json.loads(prov_path.read_text()) if prov_path.exists() else {}
+    for _, old in _season_files(league, "people_ncaa"):
+        if old.name not in listed:
+            old.unlink()
+            prov.pop(old.name, None)
+            prov_path.write_text(json.dumps(prov, indent=1, sort_keys=True) + "\n", newline="\n")
 
 
 def _fetch_statlines(league: str) -> None:
@@ -610,11 +621,13 @@ def _norm_name(c: str) -> pl.Expr:
 
 
 PERSON_KEY = ["_name", "_home", "_school"]
+#: normalized high schools that name no school (`N/A`, `Unknown School`, `Homeschooled`)
+NO_SCHOOL = r"^(n a|na|none|unknown( school)?|home ?school(ed|ing)?( association)?)$"
 
 
 def _person_keys(league: str) -> pl.DataFrame:
-    """(season, source_player_id) -> the person's normalized name, hometown and high school, off the NCAA rosters.
-    Only a key with all three parts that no season lists on two roster ids, and only an id with one key."""
+    """(season, source_player_id) -> the person's normalized name, hometown and high school, off the NCAA rosters: every
+    key with all three parts. `_sure`: no season lists the key on two roster ids, and the id has no other key."""
 
     def text(c: str) -> pl.Expr:
         s = pl.col(c).str.normalize("NFKD").str.replace_all(r"[^\x00-\x7f]", "").str.to_lowercase()
@@ -623,14 +636,18 @@ def _person_keys(league: str) -> pl.DataFrame:
     parts = [
         _read(p).select(pl.lit(s).cast(pl.Int32).alias("season"), pl.col("ncaa_player_id").alias("source_player_id"),
                         _norm_name("player_name").alias("_name"), text("hometown").alias("_home"), text("high_school").alias("_school"))
+        .filter(~pl.col("_school").str.contains(NO_SCHOOL))
         for s, p in _season_files(league, "people_ncaa")
     ]  # fmt: skip
     if not parts:
-        return pl.DataFrame(schema={"season": pl.Int32, "source_player_id": pl.Utf8, **dict.fromkeys(PERSON_KEY, pl.Utf8)})
+        return pl.DataFrame(schema={"season": pl.Int32, "source_player_id": pl.Utf8, **dict.fromkeys(PERSON_KEY, pl.Utf8), "_sure": pl.Boolean})
     keys = pl.concat(parts).drop_nulls().unique()
-    shared = keys.filter(pl.col("source_player_id").n_unique().over("season", *PERSON_KEY) > 1)
     one_key = pl.struct(PERSON_KEY).n_unique().over("season", "source_player_id") == 1
-    return keys.filter(one_key).join(shared, on=PERSON_KEY, how="anti")
+    return (
+        keys.with_columns((pl.col("source_player_id").n_unique().over("season", *PERSON_KEY) > 1).alias("_two"), one_key.alias("_one"))
+        .with_columns((pl.col("_one") & ~pl.col("_two").any().over(PERSON_KEY)).alias("_sure"))
+        .drop("_two", "_one")
+    )
 
 
 def _espn_names(league: str) -> pl.DataFrame:
@@ -661,12 +678,13 @@ def _person_carry(rows: pl.DataFrame, dropped: pl.DataFrame, misses: pl.DataFram
     seen = pl.concat([rows.with_columns(pl.lit(True).alias("_kept")), dropped.with_columns(pl.lit(False).alias("_kept"))])
     known = (
         seen.filter((pl.col("source") == "ncaa") & pl.col("athlete_id").is_not_null()).join(keys, on=on)
-        .group_by(PERSON_KEY).agg(pl.col("athlete_id").unique().alias("_a"), pl.col("_kept").any())
-        .filter((pl.col("_a").list.len() == 1) & pl.col("_kept"))
+        # every athlete the key was ever seen on counts against it, one of an id with two keys too
+        .group_by(PERSON_KEY).agg(pl.col("athlete_id").unique().alias("_a"), (pl.col("_kept") & pl.col("_sure")).any().alias("_ok"))
+        .filter((pl.col("_a").list.len() == 1) & pl.col("_ok"))
         .select(*PERSON_KEY, pl.col("_a").list.first().alias("athlete_id"))
     )  # fmt: skip
     return (
-        misses.filter(pl.col("source") == "ncaa").drop("athlete_id").join(keys, on=on).join(known, on=PERSON_KEY)
+        misses.filter(pl.col("source") == "ncaa").drop("athlete_id").join(keys.filter("_sure"), on=on).join(known, on=PERSON_KEY)
         .join(names, on=["season", "team_id", "_name"], how="left")
         .filter(pl.col("_listed").is_null() | pl.col("_listed").list.contains(pl.col("athlete_id")))
         .join(rows.select("season", "source", "athlete_id"), on=["season", "source", "athlete_id"], how="anti")
@@ -938,7 +956,8 @@ def build(
         have = ov.join(rows.group_by(pid).agg(pl.col("athlete_id").drop_nulls().unique().alias("_a")), on=pid, how="left")
         noop = have.filter(
             pl.col("_a").is_null()  # the id is in no leg
-            | (pl.col("athlete_id").is_null() & (pl.col("_a").list.len() == 0))  # already unmatched
+            # already unmatched; on an NCAA id it may still withdraw a person_key match (checked in step 4)
+            | (pl.col("athlete_id").is_null() & (pl.col("_a").list.len() == 0) & ~((pl.col("source") == "ncaa") & (league in NCAA)))
             | ((pl.col("_a").list.len() == 1) & (pl.col("_a").list.first() == pl.col("athlete_id"))))  # fmt: skip
         assert noop.height == 0, f"{league}: player overrides that change nothing: {noop.select(pid).rows()}"
         rows = rows.join(ov.select(*pid, pl.col("athlete_id").alias("_ov"), pl.lit(True).alias("_o")), on=pid, how="left")
@@ -1011,10 +1030,17 @@ def build(
     if league in NCAA:
         gone = pl.concat(drops[1:], how="diagonal_relaxed").select(list(LONG))
         settled = pl.concat([rows, gone]).select(pid).unique()
-        open_ = misses.filter(in_hub() & (pl.col("match_method").fill_null("") != "override")).join(settled, on=pid, how="anti")
+        open_ = misses.filter(in_hub()).join(settled, on=pid, how="anti")
         if xw is not None:  # step 2's NCAA team check, on a row that had no athlete then
             open_ = open_.join(xw.rename({"xw_team": "team_id"}), on=["season", "source_team_id", "team_id"], how="semi")
-        by_key = _person_carry(rows, gone, open_, _person_keys(league), _espn_names(league))
+        keys_, names = _person_keys(league), _espn_names(league)
+        ruled = pl.col("match_method").fill_null("") == "override"  # a blank override: someone checked, no athlete
+        by_key = _person_carry(rows, gone, open_.filter(~ruled), keys_, names)
+        if ov.height:
+            # a blank override of an id its leg never matched has to withdraw a person_key match, or it changes nothing
+            idle = have.filter((pl.col("source") == "ncaa") & pl.col("athlete_id").is_null() & (pl.col("_a").list.len() == 0)).join(
+                _person_carry(rows, gone, open_, keys_, names), on=pid, how="anti")  # fmt: skip
+            assert idle.height == 0, f"{league}: player overrides that change nothing: {idle.select(pid).rows()}"
         carried = pl.concat([carried, by_key])
         rows = pl.concat([rows, by_key])
     left = pl.concat(drops, how="diagonal_relaxed").select(list(LONG)).join(carried.select("season", *pid), on=["season", *pid], how="anti")

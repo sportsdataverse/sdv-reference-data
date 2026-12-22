@@ -1,6 +1,8 @@
 """{league}_player_aliases: offline (raw/ + curated/), the contract, the match-rate floors and the no-guessing rules."""
 
 import importlib
+import io
+import json
 from functools import cache
 
 import polars as pl
@@ -141,9 +143,9 @@ def _ncaa(season, team, athlete, pid, method="name_jersey"):
 
 def test_person_key_rules_on_a_synthetic_league(monkeypatch, tmp_path):
     """An NCAA miss takes the athlete of the same name + hometown + high school in another season, and nothing less."""
-    ann, bob, cal, dee, eve, fay, gus, hal, ida, jan, kay, lee, mia, nia, ona, pam = (
+    ann, bob, cal, dee, eve, fay, gus, hal, ida, jan, kay, lee, mia, nia, ona, pam, ray, sky, tao = (
         (n, f"{n} City, OH", f"{n} HS") for n in ("Ann Ito", "Bob Orr", "Cal Poe", "Dee Roy", "Eve Sun", "Fay Tam", "Gus Uhl", "Hal Vox", "Ida Wu", "Jan Yee",
-        "Kay Zed", "Lee Abt", "Mia Bly", "Nia Cox", "Ona Day", "Pam Eck"))  # fmt: skip
+        "Kay Zed", "Lee Abt", "Mia Bly", "Nia Cox", "Ona Day", "Pam Eck", "Ray Fox", "Sky Gil", "Tao Hu"))  # fmt: skip
     rows, people = [], []
 
     def add(season, team, athlete, pid, person, method="name_jersey"):
@@ -193,6 +195,16 @@ def test_person_key_rules_on_a_synthetic_league(monkeypatch, tmp_path):
     add(2024, "1", "q1", "p38", pam)
     add(2025, "1", None, "p39", pam)
     rows[-1]["source_team_id"] = "n2"  # the NCAA crosswalk gives this NCAA team to ESPN team 2
+    for n, school in enumerate(("N/A", "Unknown School", "Homeschooled")):  # no school at all
+        add(2024, "1", f"r{n}", f"p4{n}", (f"{ray[0]} {'xyz'[n]}", ray[1], school))
+        add(2025, "1", None, f"p5{n}", (f"{ray[0]} {'xyz'[n]}", ray[1], school))
+    add(2023, "1", "s1", "p60", sky)
+    people.append((2023, "p60", sky[0], "Elsewhere, TX", sky[2]))  # p60 is under two keys, but s1 still counts...
+    add(2024, "1", "s2", "p61", sky)
+    add(2025, "1", None, "p62", sky)  # ...so this key is on two athletes
+    add(2024, "1", "t1", "p63", tao)
+    people.append((2024, "p63", tao[0], "Elsewhere, TX", tao[2]))  # the only match of this key is an id under two keys
+    add(2025, "1", None, "p64", tao)
     espn = pl.DataFrame([("1", "n2", nia[0]), ("1", "o1", ona[0]), ("1", "o2", ona[0])],
                         schema=["espn_team_id", "espn_athlete_id", "espn_full_name"], orient="row")  # fmt: skip
     rows.append({**_ncaa(2025, "1", None, "p25"), "source": "fox"})  # another source's miss is left alone
@@ -217,19 +229,59 @@ def test_person_key_rules_on_a_synthetic_league(monkeypatch, tmp_path):
     assert got.select("source", "source_player_id", "athlete_id", "team_id", "source_team_id", "valid_from", "match_confidence").rows() == [
         ("ncaa", "p2", "a1", "2", "n2", 2025, None), ("ncaa", "p37", "o1", "1", "n1", 2025, None)]  # fmt: skip
     assert set(unmatched["source_player_id"]) == {"p3", "p5", "p8", "p10", "p11", "p14", "p15", "p16", "p18", "p20", "p22", "p23", "p25",
-                                                  "p28", "p29", "p31", "p33", "p35", "p39"}
+                                                  "p28", "p29", "p31", "p33", "p35", "p39",
+                                                  "p50", "p51", "p52", "p62", "p64"}
+
+    # a blank override on a miss the key can't match changes nothing, and says so
+    (tmp_path / "player_overrides.csv").write_text("league,source,source_player_id,athlete_id,verified_by,note\nmbb,ncaa,p3,,x,y\n")
+    with pytest.raises(AssertionError, match="change nothing"):
+        player_aliases.build("mbb", hub, pl.DataFrame())
+
+
+def test_a_roster_that_stops_listing_schools_loses_its_snapshot(monkeypatch, tmp_path):
+    """The next fetch drops the season's file and provenance line, so an old link isn't rebuilt off it."""
+    rosters = {f"mbb/rosters/parquet/{y}.parquet": ["X HS"] for y in (2024, 2025)}
+
+    def git(repo, *args):
+        if args[0] == "ls-tree":
+            return "\n".join(rosters).encode()
+        if args[0] == "log":
+            return b"abc"
+        buf = io.BytesIO()
+        school = pl.Series(rosters[args[1].removeprefix("origin/main:")], dtype=pl.Utf8)
+        pl.DataFrame({"player_id": ["1"], "clean_name": ["A B"], "hometown": ["C, OH"], "high_school": school}).write_parquet(buf)
+        return buf.getvalue()
+
+    monkeypatch.setattr(player_aliases, "_git", git)
+    monkeypatch.setattr(player_aliases, "RAW", tmp_path)
+
+    def state():
+        prov = json.loads((tmp_path / "mbb" / "provenance.json").read_text())
+        files = {p.name for p in (tmp_path / "mbb").glob("*.csv.gz")}
+        assert files == set(prov)
+        return files
+
+    player_aliases._fetch_ncaa_people("mbb")
+    assert state() == {"people_ncaa_2024.csv.gz", "people_ncaa_2025.csv.gz"}
+    rosters["mbb/rosters/parquet/2024.parquet"] = [None]
+    player_aliases._fetch_ncaa_people("mbb")
+    assert state() == {"people_ncaa_2025.csv.gz"}
+    rosters.clear()
+    with pytest.raises(ValueError, match="no mbb/rosters/parquet"):
+        player_aliases._fetch_ncaa_people("mbb")
+    assert state() == {"people_ncaa_2025.csv.gz"}
 
 
 @pytest.mark.parametrize(("league", "rows"), [("cfb", 3_400), ("wbb", 60), ("mbb", 40)])
 def test_built_person_keys_agree_with_the_other_seasons(league, rows):
     """On the real rosters: hide each matched NCAA id and predict it from the same person's other seasons. Measured
-    2026-12-22: 99.72% of 65,704 football ids right, 99.69% of 23,599 women's, 99.56% of 26,465 men's."""
+    2026-12-22: 99.72% of 65,689 football ids right, 99.69% of 23,580 women's, 99.56% of 26,446 men's."""
     a = built(league)[0].filter(pl.col("source") == "ncaa")
     assert a.filter(pl.col("match_method") == "person_key").height > rows
     known = (
         a.filter(pl.col("match_method") != "person_key").rename({"valid_from": "season"})
         .select("season", "source_player_id", "athlete_id")
-        .join(player_aliases._person_keys(league), on=["season", "source_player_id"])
+        .join(player_aliases._person_keys(league).filter("_sure"), on=["season", "source_player_id"])
     )  # fmt: skip
     guess = (
         known.join(known, on=player_aliases.PERSON_KEY, suffix="_other").filter(pl.col("season") != pl.col("season_other"))
