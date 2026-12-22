@@ -15,8 +15,9 @@ re-matches names:
   normalized name + jersey, name, last name + jersey, each tier joining only on a key unique on both sides (no fuzzy
   step), against the ESPN athletes of mbb_player_crosswalk;
 - CFB recruits' 247Sports and On3 ids (On3's public industry-comparison list, which carries each recruit's 247
-  player id), tied to the ESPN athlete through CFBD's /recruiting/players (`athleteId` is the ESPN athlete id): both
-  snapshotted by fetch() and matched here, offline, by class + committed school (as an ESPN team) + normalized name;
+  player id), tied to the ESPN athlete through CFBD's /recruiting/players (`athleteId` is the ESPN athlete id) and
+  ESPN's season rosters (the espn_cfb_rosters release): all snapshotted by fetch() and matched here, offline, by class +
+  committed school (as an ESPN team) + normalized name;
 - the NCAA raw repos' stats.ncaa.org roster id -> ESPN athlete maps (`{lg}/xwalk/espn_athlete_id/{season}.json`,
   origin/main of ncaa-mbb-hoops-raw, ncaa-wbb-hoops-raw and ncaa-mfb-football-raw), built there by sdv-py's
   `scrape/ncaa/espn_player_xwalk.py`: blocked by (season, ESPN team) through the NCAA team crosswalk, then normalized
@@ -116,6 +117,9 @@ UA = {"User-Agent": "sdv-reference-data/0.1 (+https://github.com/sportsdataverse
 
 #: CFB recruiting classes snapshotted for the 247 / On3 leg (CFBD /recruiting/players + On3's industry list)
 RECRUIT_CLASSES = {"cfb": 2014}
+#: ESPN season rosters for the recruit legs' roster tier: (tag, asset stem). Snapshotted from the season before the
+#: first class, so a player already on the team is not taken for a recruit of that class
+ROSTERS = {"cfb": ("espn_cfb_rosters", "cfb_rosters")}
 ON3_LIST = "https://api.on3.com/public/rdb/v1/players/industry-comparision-list"  # sic: On3's spelling
 #: an ordinal tier score for legs that give no confidence of their own (sdv-py espn_player_xwalk tiers)
 TIER_CONFIDENCE = {
@@ -124,6 +128,7 @@ TIER_CONFIDENCE = {
     "last_jersey": 0.9,
     "jaro_winkler": 0.85,
     "name_position": 1.0,
+    "roster_name": 0.95,
 }
 
 LONG = {
@@ -303,6 +308,24 @@ def _fetch_statlines(league: str) -> None:
         write_digests(digests, stem, published)
 
 
+def _fetch_rosters(league: str) -> None:
+    """raw/player_aliases/{league}/espn_roster_{season}.csv.gz: ESPN's season roster (team, athlete, name) for the
+    recruit legs; refetched by release digest, like _fetch_crosswalks()."""
+    tag, stem = ROSTERS[league]
+    session, digests = requests.Session(), RAW / league / "release_digests.json"
+    first = RECRUIT_CLASSES[league] - 1
+    published = {s: d for s, d in release_seasons(release_assets(tag), stem).items() if s >= first}
+    for season in seasons_changed(published, read_digests(digests, stem)):
+        r = session.get(f"{RELEASES}/{tag}/{stem}_{season}.parquet", timeout=120)
+        r.raise_for_status()
+        df = pl.read_parquet(io.BytesIO(r.content), columns=["team_id", "athlete_id", "full_name"])
+        ids = [pl.col(c).cast(pl.Int64, strict=False).cast(pl.Utf8) for c in ("team_id", "athlete_id")]
+        snap = df.select(*ids, "full_name").drop_nulls().unique()
+        _snapshot(league, f"espn_roster_{season}.csv.gz", snap,
+                  f"sportsdataverse-data release {tag}: {stem}_{season}.parquet (team_id, athlete_id, full_name)")  # fmt: skip
+    write_digests(digests, stem, published)
+
+
 def _torvik_get(season: int, proxy: str | None) -> requests.Response:
     """One season's CSV, directly or through `proxy` (which carries credentials: never print it)."""
     kw = {"proxies": {"http": proxy, "https": proxy}} if proxy else {}
@@ -430,6 +453,8 @@ def fetch(league: str) -> None:
         _fetch_torvik(league)
     if league in NCAA:
         _fetch_ncaa(league)
+    if league in ROSTERS:
+        _fetch_rosters(league)
     if league in RECRUIT_CLASSES:  # last: it needs the CFBD key, which the other legs don't
         _fetch_recruits(league)
     if league == "nfl":
@@ -621,15 +646,16 @@ def _cfbd_team_ids() -> pl.DataFrame:
 def _recruit_legs(league: str, team_aliases: pl.DataFrame) -> list[pl.DataFrame]:
     """On3 recruits (with their 247 ids) -> ESPN athletes through CFBD's recruit list, per (class, ESPN team) block:
     On3's commitment through team_aliases' On3 school keys, CFBD's through its own team names (CFBD ids are ESPN ids);
-    then normalized name + position, then the name alone, each only on a key unique on both sides. A tie stays
-    unmatched, and so does a match to a CFBD recruit with no athleteId (one who never played in CFBD's data). Only
-    recruits committed to a school the On3 directory maps to an ESPN team are candidates."""
+    then normalized name + position, then the name alone, each only on a key unique on both sides. CFBD's negative
+    athleteIds are its placeholders, not ESPN ids, and count as none. ESPN's own rosters then fill the recruits CFBD
+    gives no athlete and check the ones it does (_roster_tier()). A tie stays unmatched. Only recruits committed to a
+    school the On3 directory maps to an ESPN team are candidates."""
     orgs = (
         team_aliases.filter((pl.col("source") == "on3") & (pl.col("id_kind") == "school") & pl.col("source_id").is_not_null())
         .select(pl.col("source_id").alias("on3_org_key"), "team_id").unique()
     )  # fmt: skip
     assert not orgs["on3_org_key"].is_duplicated().any(), f"{league}: an On3 school key on two ESPN teams"
-    cfbd_ids, out = _cfbd_team_ids(), []
+    cfbd_ids, classes = _cfbd_team_ids(), []
     cfbd_files = dict(_season_files(league, "cfbd_recruits"))
     for year, path in _season_files(league, "on3_recruits"):
         if year not in cfbd_files:
@@ -638,7 +664,8 @@ def _recruit_legs(league: str, team_aliases: pl.DataFrame) -> list[pl.DataFrame]
             pl.lit(year, pl.Int32).alias("season"), _norm_name("name").alias("full"))  # fmt: skip
         assert on3["on3_person_key"].is_not_null().all() and on3["on3_person_key"].is_unique().all(), f"on3 {year}: person keys"
         cfbd = _read(cfbd_files[year]).join(cfbd_ids, on="committed_to", how="inner").select(
-            pl.lit(year, pl.Int32).alias("season"), "team_id", _clean("athlete_id").alias("athlete_id"),
+            pl.lit(year, pl.Int32).alias("season"), "team_id",
+            pl.when(_clean("athlete_id").str.starts_with("-") == False).then(_clean("athlete_id")).alias("athlete_id"),
             "cfbd_recruit_id", _norm_name("name").alias("full"), "position")  # fmt: skip
         assert cfbd["cfbd_recruit_id"].is_not_null().all() and cfbd["cfbd_recruit_id"].is_unique().all(), f"cfbd {year}: ids"
         for k in ("season", "team_id"):
@@ -657,17 +684,78 @@ def _recruit_legs(league: str, team_aliases: pl.DataFrame) -> list[pl.DataFrame]
                              .then(pl.lit("the matched CFBD recruit has no ESPN athlete (athleteId)")).alias("why")) for m in matched],
             todo.with_columns(pl.lit("no unique name match in the (class, ESPN team) block").alias("why")),
         ], how="diagonal_relaxed")  # fmt: skip
-        ev = (f"On3 industry-comparision-list sportKey=1 year={year} + CFBD /recruiting/players year={year} "
-              f"(raw/player_aliases/{league}/{{on3,cfbd}}_recruits_{year}.csv.gz)")  # fmt: skip
-        for source, col in (("on3", "on3_person_key"), ("sports247", "sports247_player_id")):
-            out.append(_rows(
-                both.filter(pl.col(col).is_not_null()), season=pl.col("season"), team_id=pl.col("team_id"),
-                athlete_id=pl.col("athlete_id"), source=pl.lit(source), source_player_id=_clean(col),
-                source_team_id=pl.col("on3_org_key") if source == "on3" else pl.lit(None), match_method=pl.col("match_method"),
-                match_confidence=pl.col("match_method").replace_strict(TIER_CONFIDENCE, default=None, return_dtype=pl.Float64),
-                unmatched_reason=pl.col("why"), evidence=pl.lit(ev),
-            ))  # fmt: skip
+        classes.append(both)
+    if not classes:
+        return []
+    both, out = _roster_tier(league, pl.concat(classes, how="diagonal_relaxed")), []
+    raw = f"raw/player_aliases/{league}"
+    year = pl.col("season").cast(pl.Utf8)
+    ev = pl.when(pl.col("match_method") == "roster_name").then(
+        pl.format("On3 industry-comparision-list sportKey=1 year={} + ESPN season rosters "
+                  f"({raw}/on3_recruits_{{}}.csv.gz, {raw}/espn_roster_{{{{season}}}}.csv.gz)", year, year)
+    ).otherwise(
+        pl.format("On3 industry-comparision-list sportKey=1 year={} + CFBD /recruiting/players year={} "
+                  f"({raw}/{{{{on3,cfbd}}}}_recruits_{{}}.csv.gz)", year, year, year)
+    )  # fmt: skip
+    for source, col in (("on3", "on3_person_key"), ("sports247", "sports247_player_id")):
+        out.append(_rows(
+            both.filter(pl.col(col).is_not_null()), season=pl.col("season"), team_id=pl.col("team_id"),
+            athlete_id=pl.col("athlete_id"), source=pl.lit(source), source_player_id=_clean(col),
+            source_team_id=pl.col("on3_org_key") if source == "on3" else pl.lit(None), match_method=pl.col("match_method"),
+            match_confidence=pl.col("match_method").replace_strict(TIER_CONFIDENCE, default=None, return_dtype=pl.Float64),
+            unmatched_reason=pl.col("why"), evidence=ev,
+        ))  # fmt: skip
     return out
+
+
+def _roster_tier(league: str, recruits: pl.DataFrame) -> pl.DataFrame:
+    """The recruits with ESPN's season rosters applied. A recruit's roster athlete is the only one of that normalized
+    name on the committed team's roster in the class season or the next whose first roster season (any team) is not
+    before the class, for a name only one recruit of that (class, team) has.
+
+    - A recruit with no CFBD athlete takes the roster athlete.
+    - A CFBD athlete ESPN never lists under the recruit's name (CFBD links some recruits to a teammate with the same
+      surname) gives way to the roster athlete. With none, it stays: most are nicknames ("Tedarrell" / "T.J. Slaton").
+      It is dropped only where it cannot be right: another recruit is that athlete by name, or the athlete was on a
+      roster before the class.
+    - A roster athlete another recruit already holds under the same name is left to that recruit."""
+    files = _season_files(league, "espn_roster")
+    if not files:
+        return recruits
+    rosters = pl.concat([
+        _read(p).select(pl.lit(y, pl.Int32).alias("roster_season"), "team_id", "athlete_id", _norm_name("full_name").alias("full"))
+        for y, p in files
+    ]).drop_nulls()  # fmt: skip
+    for k in ("team_id", "athlete_id"):
+        assert recruits.schema[k] == rosters.schema[k], f"{k}: {recruits.schema[k]} != {rosters.schema[k]}"
+    first = rosters.group_by("athlete_id").agg(pl.col("roster_season").min().alias("first_season"))
+    names = rosters.select("athlete_id", "full").unique().with_columns(pl.lit(True).alias("same_name"))
+    key = ["season", "team_id", "full"]
+    pool = pl.concat([rosters.with_columns(pl.col("roster_season") - lag).rename({"roster_season": "season"}) for lag in (0, 1)])
+    pool = pool.join(first, on="athlete_id").filter(pl.col("first_season") >= pl.col("season")).select(*key, "athlete_id").unique()
+    pool = pool.filter(pl.struct(key).is_unique()).rename({"athlete_id": "roster_athlete"})
+    df = (
+        recruits.join(first, on="athlete_id", how="left").join(names, on=["athlete_id", "full"], how="left")
+        .join(pool, on=key, how="left").with_columns(pl.col("same_name").fill_null(False))
+        .with_columns(pl.when(pl.struct(key).is_unique()).then(pl.col("roster_athlete")).alias("roster_athlete"))
+    )  # fmt: skip
+    held = df.filter(pl.col("same_name"))["athlete_id"].implode()
+    df = df.with_columns(pl.when(pl.col("roster_athlete").is_in(held) == False).then(pl.col("roster_athlete")).alias("free"))
+    # one roster athlete, two recruits (a reclassified player On3 lists in both classes): neither, as no key decides it
+    df = df.with_columns(pl.when(pl.col("free").is_unique()).then(pl.col("free")).alias("free"))
+    take = pl.col("free").is_not_null() & (pl.col("same_name") == False)
+    df = df.with_columns(pl.when(take).then(pl.col("free")).alias("new"))
+    by_name = pl.concat([df.filter(pl.col("same_name"))["athlete_id"], df["new"].drop_nulls()]).implode()
+    wrong = pl.col("athlete_id").is_not_null() & (pl.col("same_name") == False) & (
+        pl.col("athlete_id").is_in(by_name) | (pl.col("first_season") < pl.col("season")).fill_null(False)
+    )  # fmt: skip
+    keep = pl.col("new").is_null()
+    return df.with_columns(
+        pl.when(keep & wrong).then(None).otherwise(pl.coalesce("new", "athlete_id")).alias("athlete_id"),
+        pl.when(keep).then(pl.when(wrong).then(None).otherwise(pl.col("match_method")))
+        .otherwise(pl.lit("roster_name")).alias("match_method"),
+        pl.when(keep).then(pl.when(wrong).then(pl.lit("CFBD's athlete is another player")).otherwise(pl.col("why"))).alias("why"),
+    ).select(recruits.columns)  # fmt: skip
 
 
 def legs(league: str) -> pl.DataFrame:

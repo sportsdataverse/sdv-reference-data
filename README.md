@@ -13,7 +13,7 @@ Season-by-season reference data for SportsDataverse leagues. For each league it 
 | NBA | 1971–2027 | `nba_groups` |
 | WNBA | 1997–2026 | `wnba_groups` |
 | MLB | 1901–2026 | `mlb_groups` |
-| NHL | 1918–2026 | `nhl_groups` |
+| NHL | 1918–2027 | `nhl_groups` |
 | Men's / women's D-I college hockey | 1999–2027 | `ncaa_mhockey_groups`, `ncaa_whockey_groups` |
 | College baseball | 2010–2026 | `ncaa_baseball_groups` |
 | College softball | 1982–2026 (2026 derived: see CONTRACT.md) | `ncaa_softball_groups` |
