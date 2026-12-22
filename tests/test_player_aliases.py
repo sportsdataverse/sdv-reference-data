@@ -135,6 +135,99 @@ def test_rules_on_a_synthetic_league(monkeypatch, tmp_path):
     assert a.select("athlete_id", "team_id", "match_method").rows() == [("a5", "1", "override")]
 
 
+def _ncaa(season, team, athlete, pid, method="name_jersey"):
+    return {**_row(season, team, athlete, pid, method if athlete else None), "source": "ncaa", "source_team_id": f"n{team}"}
+
+
+def test_person_key_rules_on_a_synthetic_league(monkeypatch, tmp_path):
+    """An NCAA miss takes the athlete of the same name + hometown + high school in another season, and nothing less."""
+    ann, bob, cal, dee, eve, fay, gus, hal, ida, jan, kay, lee, mia = (
+        (n, f"{n} City, OH", f"{n} HS") for n in ("Ann Ito", "Bob Orr", "Cal Poe", "Dee Roy", "Eve Sun", "Fay Tam", "Gus Uhl", "Hal Vox", "Ida Wu", "Jan Yee",
+        "Kay Zed", "Lee Abt", "Mia Bly"))  # fmt: skip
+    rows, people = [], []
+
+    def add(season, team, athlete, pid, person, method="name_jersey"):
+        rows.append(_ncaa(season, team, athlete, pid, method))
+        people.append((season, pid, *person))
+
+    add(2024, "1", "a1", "p1", ann)
+    add(2025, "2", None, "p2", ("Ann Íto Jr.", "ann ito city OH", "Ann  Ito HS"))  # spelling only: matched, across a transfer
+    add(2025, "1", None, "p3", ("Ann Ito", "Elsewhere, TX", "Ann Ito HS"))  # another hometown: another person
+    add(2024, "1", "b1", "p4", (bob[0], bob[1], None))
+    add(2025, "1", None, "p5", (bob[0], bob[1], None))  # no high school listed: no key
+    add(2023, "1", "c1", "p6", cal)
+    add(2024, "1", "c2", "p7", cal)
+    add(2025, "1", None, "p8", cal)  # the key is on two athletes
+    add(2024, "1", "d1", "p9", dee)
+    add(2025, "1", None, "p10", dee)
+    add(2025, "2", None, "p11", dee)  # two roster ids with one key in a season
+    add(2024, "1", "e1", "p12", eve)
+    add(2025, "1", "e1", "p13", ("Eve S.", "X", "Y"))
+    add(2025, "2", None, "p14", eve)  # the athlete already has an NCAA id in 2025
+    add(2024, "9", "f1", "p15", fay)  # team 9 is outside the hub: the only match of this key was dropped
+    add(2025, "1", None, "p16", fay)
+    add(2024, "1", "g1", "p17", gus)
+    add(2025, "9", None, "p18", gus)  # the miss is on a team outside the hub
+    add(2024, "1", "h1", "p19", hal)
+    add(2025, "1", None, "p20", hal)  # an override says: no ESPN athlete
+    add(2023, "1", "h9", "p20", ("Hal V.", "X", "Y"))
+    add(2023, "1", "j1", "p21", jan)
+    add(2023, "2", None, "p22", jan)  # one key on two roster ids in 2023: no evidence in any season
+    add(2025, "1", None, "p23", jan)
+    add(2024, "1", "i1", "p24", ida)
+    kay2 = (kay[0], "Elsewhere, TX", kay[2])
+    add(2023, "1", "k1", "p26", kay)
+    add(2024, "1", "k1", "p27", kay2)  # one athlete under two keys...
+    add(2025, "1", None, "p28", kay)  # ...and a miss of one season on each: neither
+    add(2025, "2", None, "p29", kay2)
+    add(2023, "1", "l1", "p30", lee)
+    add(2024, "9", "l9", "p31", ("Lee X", "X", "Y"))  # p31 was dropped as another athlete: it stays a miss
+    add(2025, "1", None, "p31", lee)
+    add(2024, "1", "m1", "p32", mia)
+    add(2025, "1", None, "p33", mia)
+    people.append((2025, "p33", mia[0], "Elsewhere, TX", mia[2]))  # one roster id under two keys
+    rows.append({**_ncaa(2025, "1", None, "p25"), "source": "fox"})  # another source's miss is left alone
+    people.append((2025, "p25", *ida))
+
+    monkeypatch.setattr(player_aliases, "legs", lambda league: pl.DataFrame(rows, schema=player_aliases.LONG))
+    monkeypatch.setattr(player_aliases, "_ncaa_teams", lambda league: None)
+    monkeypatch.setattr(player_aliases, "RAW", tmp_path / "raw")
+    df = pl.DataFrame(people, schema=["season", "ncaa_player_id", "player_name", "hometown", "high_school"], orient="row")
+    for (season,), part in df.partition_by("season", as_dict=True).items():
+        player_aliases._snapshot("mbb", f"people_ncaa_{season}.csv.gz", part.drop("season"), "test")
+    (tmp_path / "player_overrides.csv").write_text(
+        "league,source,source_player_id,athlete_id,verified_by,note\nmbb,ncaa,p20,,x,y\n")
+    monkeypatch.setattr(player_aliases, "CURATED", tmp_path)
+    hub = pl.DataFrame([(s, t, "espn") for s in (2023, 2024, 2025) for t in ("1", "2")],
+                       schema={"season": pl.Int32, "team_id": pl.Utf8, "team_id_source": pl.Utf8}, orient="row")  # fmt: skip
+    aliases, unmatched, _ = player_aliases.build("mbb", hub, pl.DataFrame())
+    got = aliases.filter(pl.col("match_method") == "person_key")
+    assert got.select("source", "source_player_id", "athlete_id", "team_id", "source_team_id", "valid_from", "match_confidence").rows() == [
+        ("ncaa", "p2", "a1", "2", "n2", 2025, None)]  # fmt: skip
+    assert set(unmatched["source_player_id"]) == {"p3", "p5", "p8", "p10", "p11", "p14", "p15", "p16", "p18", "p20", "p22", "p23", "p25",
+                                                  "p28", "p29", "p31", "p33"}
+
+
+@pytest.mark.parametrize(("league", "rows"), [("cfb", 3_400), ("wbb", 60), ("mbb", 40)])
+def test_built_person_keys_agree_with_the_other_seasons(league, rows):
+    """On the real rosters: hide each matched NCAA id and predict it from the same person's other seasons. Measured
+    2026-12-22: 99.72% of 65,704 football ids right, 99.69% of 23,599 women's, 99.56% of 26,465 men's."""
+    a = built(league)[0].filter(pl.col("source") == "ncaa")
+    assert a.filter(pl.col("match_method") == "person_key").height > rows
+    known = (
+        a.filter(pl.col("match_method") != "person_key").rename({"valid_from": "season"})
+        .select("season", "source_player_id", "athlete_id")
+        .join(player_aliases._person_keys(league), on=["season", "source_player_id"])
+    )  # fmt: skip
+    guess = (
+        known.join(known, on=player_aliases.PERSON_KEY, suffix="_other").filter(pl.col("season") != pl.col("season_other"))
+        .group_by("season", "source_player_id", "athlete_id").agg(pl.col("athlete_id_other").unique())
+        .filter(pl.col("athlete_id_other").list.len() == 1)
+    )  # fmt: skip
+    assert guess.height > 20_000
+    assert (guess["athlete_id_other"].list.first() == guess["athlete_id"]).mean() > 0.995
+
+
 @pytest.mark.parametrize("league", ["nba", "cfb"])
 def test_windows_span_seasons(league):
     a = built(league)[0].filter(pl.col("source") != "ncaa")

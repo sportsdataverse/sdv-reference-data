@@ -33,7 +33,9 @@ On top of the legs, the build:
 3. holds each provider id to one athlete across every season (a conflict drops the id, every season) and each athlete
    to one id per source and team per season; a pair seen in one season is carried to the same provider id's unmatched
    rows in other seasons (`propagated`), which links a player across teams;
-4. fails when a (league, source, season) match rate falls below curated/player_match_floors.csv.
+4. matches an NCAA leg's remaining misses to the athlete of the same person in another season (`person_key`): name +
+   hometown + high school, off the NCAA rosters (people_ncaa_{season}.csv.gz);
+5. fails when a (league, source, season) match rate falls below curated/player_match_floors.csv.
 Everything dropped goes to {league}_player_aliases_unmatched.csv with its reason.
 """
 
@@ -299,6 +301,25 @@ def _fetch_ncaa(league: str) -> None:
         )
 
 
+def _fetch_ncaa_people(league: str) -> None:
+    """The NCAA rosters' name, hometown and high school per roster id, for the seasons that list them (football from
+    2023, basketball from 2022): what `_person_keys` links a player's seasons with."""
+    env, default, lg = NCAA[league]
+    repo = Path(os.environ.get(env, default))
+    shift = 1 if lg == "mfb" else 0  # as in _fetch_ncaa
+    name = "player_name" if lg == "mfb" else "clean_name"
+    for path in _git(repo, "ls-tree", "--name-only", "origin/main", f"{lg}/rosters/parquet/").decode().split():
+        df = pl.read_parquet(io.BytesIO(_git(repo, "show", f"origin/main:{path}")))
+        df = df.select(
+            pl.col("player_id").cast(pl.Utf8).alias("ncaa_player_id"), pl.col(name).cast(pl.Utf8).alias("player_name"),
+            pl.col("hometown", "high_school").cast(pl.Utf8),
+        ).filter(pl.col("high_school").is_not_null()).unique()  # fmt: skip
+        if df.is_empty():
+            continue
+        commit = _git(repo, "log", "-1", "--format=%H", "origin/main", "--", path).decode().strip()
+        _snapshot(league, f"people_ncaa_{int(Path(path).stem) - shift}.csv.gz", df, f"{repo.name} origin/main {commit}:{path}")
+
+
 def _fetch_statlines(league: str) -> None:
     """raw/player_aliases/{league}/espn_statline_{season}.csv.gz: the athletes with an ESPN box-score row that
     season, for each of the league's STATLINE legs from its first season; refetched by release digest, like
@@ -463,6 +484,7 @@ def fetch(league: str) -> None:
         _fetch_torvik(league)
     if league in NCAA:
         _fetch_ncaa(league)
+        _fetch_ncaa_people(league)
     if league in ROSTERS:
         _fetch_rosters(league)
     if league in RECRUIT_CLASSES:  # last: it needs the CFBD key, which the other legs don't
@@ -582,6 +604,53 @@ def _norm_name(c: str) -> pl.Expr:
     s = pl.col(c).str.normalize("NFKD").str.replace_all(r"[^\x00-\x7f]", "").str.to_lowercase()
     s = s.str.replace_all(r"['.`]", "").str.replace_all(r"[^a-z0-9]+", " ").str.replace_all(_SUFFIX, " ")
     return s.str.replace_all(r"\s+", " ").str.strip_chars().replace("", None)
+
+
+PERSON_KEY = ["_name", "_home", "_school"]
+
+
+def _person_keys(league: str) -> pl.DataFrame:
+    """(season, source_player_id) -> the person's normalized name, hometown and high school, off the NCAA rosters.
+    Only a key with all three parts that no season lists on two roster ids, and only an id with one key."""
+
+    def text(c: str) -> pl.Expr:
+        s = pl.col(c).str.normalize("NFKD").str.replace_all(r"[^\x00-\x7f]", "").str.to_lowercase()
+        return s.str.replace_all(r"[^a-z0-9]+", " ").str.strip_chars().replace("", None)
+
+    parts = [
+        _read(p).select(pl.lit(s).cast(pl.Int32).alias("season"), pl.col("ncaa_player_id").alias("source_player_id"),
+                        _norm_name("player_name").alias("_name"), text("hometown").alias("_home"), text("high_school").alias("_school"))
+        for s, p in _season_files(league, "people_ncaa")
+    ]  # fmt: skip
+    if not parts:
+        return pl.DataFrame(schema={"season": pl.Int32, "source_player_id": pl.Utf8, **dict.fromkeys(PERSON_KEY, pl.Utf8)})
+    keys = pl.concat(parts).drop_nulls().unique()
+    shared = keys.filter(pl.col("source_player_id").n_unique().over("season", *PERSON_KEY) > 1)
+    one_key = pl.struct(PERSON_KEY).n_unique().over("season", "source_player_id") == 1
+    return keys.filter(one_key).join(shared, on=PERSON_KEY, how="anti")
+
+
+def _person_carry(rows: pl.DataFrame, dropped: pl.DataFrame, misses: pl.DataFrame, keys: pl.DataFrame) -> pl.DataFrame:
+    """NCAA misses matched to the one ESPN athlete their person key carries in other seasons' matched rows. stats.ncaa.org
+    ids are new every season, so `propagated` can't link a player's seasons; the key does. A key on two athletes (a
+    dropped row's athlete counts), two misses of a season on one athlete, and an athlete that already has an NCAA id
+    that season give nothing."""
+    on = ["season", "source_player_id"]
+    seen = pl.concat([rows.with_columns(pl.lit(True).alias("_kept")), dropped.with_columns(pl.lit(False).alias("_kept"))])
+    known = (
+        seen.filter((pl.col("source") == "ncaa") & pl.col("athlete_id").is_not_null()).join(keys, on=on)
+        .group_by(PERSON_KEY).agg(pl.col("athlete_id").unique().alias("_a"), pl.col("_kept").any())
+        .filter((pl.col("_a").list.len() == 1) & pl.col("_kept"))
+        .select(*PERSON_KEY, pl.col("_a").list.first().alias("athlete_id"))
+    )  # fmt: skip
+    return (
+        misses.filter(pl.col("source") == "ncaa").drop("athlete_id").join(keys, on=on).join(known, on=PERSON_KEY)
+        .join(rows.select("season", "source", "athlete_id"), on=["season", "source", "athlete_id"], how="anti")
+        .filter(pl.col("source_player_id").n_unique().over("season", "athlete_id") == 1)
+        .with_columns(pl.lit("person_key").alias("match_method"), pl.lit(None, pl.Float64).alias("match_confidence"),
+                      pl.lit(None, pl.Utf8).alias("unmatched_reason"))
+        .select(list(LONG)).unique()
+    )  # fmt: skip
 
 
 def _jersey(c: str) -> pl.Expr:
@@ -913,6 +982,14 @@ def build(
     # two carried ids landing on one athlete-team-season stay misses
     carried = carried.join(conflicted(carried), on=pid, how="anti")
     rows = pl.concat([rows, carried])
+    # 4. the same person in another season, on an NCAA leg's remaining misses. Not an override's miss (someone checked
+    # it), nor an id that was dropped or matched on any row: that one is already known to be somebody
+    if league in NCAA:
+        gone = pl.concat(drops[1:], how="diagonal_relaxed").select(list(LONG))
+        settled = pl.concat([rows, gone]).select(pid).unique()
+        open_ = misses.filter(in_hub() & (pl.col("match_method").fill_null("") != "override")).join(settled, on=pid, how="anti")
+        carried = pl.concat([carried, by_key := _person_carry(rows, gone, open_, _person_keys(league))])
+        rows = pl.concat([rows, by_key])
     left = pl.concat(drops, how="diagonal_relaxed").select(list(LONG)).join(carried.select("season", *pid), on=["season", *pid], how="anti")
 
     keys = [

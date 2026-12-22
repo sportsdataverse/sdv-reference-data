@@ -115,7 +115,8 @@ of every season in `raw/` is about 11,300 requests.
   - Player aliases (`raw/player_aliases/{league}/`, run by stage 10 after team aliases): every published season of
     each player crosswalk (`{nba,wnba,mbb,wbb}_player_crosswalk`, `cfb_{players,rosters}_crosswalk`; new or
     re-uploaded seasons only, by digest), nfl-raw's
-    `players_*.json`, and every `{lg}/xwalk/espn_athlete_id/*.json` on `origin/main` of the NCAA raw repos
+    `players_*.json`, and every `{lg}/xwalk/espn_athlete_id/*.json` and `{lg}/rosters/parquet/*.parquet` (name, hometown and high school, for
+    the seasons that list them) on `origin/main` of the NCAA raw repos
     ($SDV_NCAA_MBB_HOOPS_RAW, $SDV_NCAA_WBB_HOOPS_RAW, $SDV_NCAA_MFB_FOOTBALL_RAW; defaults `/mnt/sdv_repos/<repo>`).
     No stats.ncaa.org request. Men's basketball recruit lists (`raw/player_aliases/mbb/on3_recruits_{class}.csv.gz`)
     are **not stage 10**: once a year, add the new class to `CLASSES` in `sdv_reference/recruit_lists.py` and run

@@ -178,7 +178,7 @@ season, with provenance.
 | team_id | Utf8 | the ESPN team the athlete was on (an ESPN team-season of `team_group_seasons`) |
 | source_team_id | Utf8 | the source's own team id when the leg gives one (the season's stats.ncaa.org team id; Fox / Yahoo / CBS NFL; the On3 school key of an On3 recruit's commitment), else null |
 | valid_from, valid_to | Int32 | the seasons (inclusive, the league's season key) the id is on that team; a gap or a method change splits the window |
-| match_method | Utf8 | the leg's own method (`exact_name`, `fuzzy_jw`, NCAA `name_jersey` / `name` / `last_jersey` / `jaro_winkler`, Torvik `name_jersey` / `name` / `last_jersey`, CFB rosters `name`, CFB recruits `name_position` / `name` / `roster_name`), `crosswalk` (a leg that names none), `propagated` (step 3 below), `override` |
+| match_method | Utf8 | the leg's own method (`exact_name`, `fuzzy_jw`, NCAA `name_jersey` / `name` / `last_jersey` / `jaro_winkler`, Torvik `name_jersey` / `name` / `last_jersey`, CFB rosters `name`, CFB recruits `name_position` / `name` / `roster_name`), `crosswalk` (a leg that names none), `propagated` (step 3 below), `person_key` (NCAA, step 4 below), `override` |
 | match_confidence | Float64 | the leg's own confidence where it gives one (the lowest in the window); the NCAA tiers' ordinal scores 1.0 / 0.95 / 0.9 / 0.85; else null |
 | evidence | Utf8 | the asset or file the row came from |
 
@@ -265,7 +265,18 @@ On top of the legs, the build, in order:
    id's unmatched rows in other seasons (`propagated`), on whatever ESPN team they show, which links a player across
    transfers; two carried ids landing on one athlete-team-season stay misses. The athlete links the NCAA leg's per-season
    ids the same way.
-4. **Match-rate gate.** `{league}_player_aliases_rates.csv` (published) gives, per source and season, the leg's rows
+4. **Same person, another season (NCAA).** stats.ncaa.org gives a player a new roster id every season, so step 3 can't
+   carry a match from one season to the next. The NCAA rosters also list a hometown and high school (football from 2023,
+   basketball from 2022; `raw/player_aliases/{league}/people_ncaa_{season}.csv.gz`). An NCAA id still unmatched takes the
+   ESPN athlete that the same normalized name + hometown + high school carries in other seasons (`person_key`). All three
+   parts are needed, and these give nothing: a key on two roster ids in any season, a key on two athletes in the matched
+   or dropped rows, two misses of one season landing on one athlete, an athlete that already has an NCAA id that season,
+   and an id that an override set or an earlier step dropped or matched. Measured 2026-12-22: 3,499 football rows, 72
+   women's and 47 men's, most of them football teams with no ESPN roster that season (`no_espn_players`). Hiding each
+   matched row and predicting it from the player's other seasons gives the right athlete for 99.7% of football rows
+   (65,523 of 65,704), 99.7% of women's and 99.6% of men's. Of the football rows whose athlete is on an ESPN roster that
+   season, 133 of 137 are on the same team; the other four are listed under the same name on another team.
+5. **Match-rate gate.** `{league}_player_aliases_rates.csv` (published) gives, per source and season, the leg's rows
    and how many reached the table (an ESPN-anchored leg counts every ESPN athlete row, so a missing provider id is a
    miss). The build fails when a season falls below its floor in `curated/player_match_floors.csv`, set era by era one
    point (rounded down) under the rate measured when the floor was added. Floors are never lowered to absorb a matcher
