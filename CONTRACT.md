@@ -178,7 +178,7 @@ season, with provenance.
 | team_id | Utf8 | the ESPN team the athlete was on (an ESPN team-season of `team_group_seasons`) |
 | source_team_id | Utf8 | the source's own team id when the leg gives one (the season's stats.ncaa.org team id; Fox / Yahoo / CBS NFL; the On3 school key of an On3 recruit's commitment), else null |
 | valid_from, valid_to | Int32 | the seasons (inclusive, the league's season key) the id is on that team; a gap or a method change splits the window |
-| match_method | Utf8 | the leg's own method (`exact_name`, `fuzzy_jw`, NCAA `name_jersey` / `name` / `last_jersey` / `jaro_winkler`, Torvik `name_jersey` / `name` / `last_jersey`, CFB rosters `name`), `crosswalk` (a leg that names none), `propagated` (step 3 below), `override` |
+| match_method | Utf8 | the leg's own method (`exact_name`, `fuzzy_jw`, NCAA `name_jersey` / `name` / `last_jersey` / `jaro_winkler`, Torvik `name_jersey` / `name` / `last_jersey`, CFB rosters `name`, CFB recruits `name_position` / `name` / `roster_name`), `crosswalk` (a leg that names none), `propagated` (step 3 below), `override` |
 | match_confidence | Float64 | the leg's own confidence where it gives one (the lowest in the window); the NCAA tiers' ordinal scores 1.0 / 0.95 / 0.9 / 0.85; else null |
 | evidence | Utf8 | the asset or file the row came from |
 
@@ -221,9 +221,23 @@ and the college On3 records the recruit committed to). CFBD's recruit id is its 
 from On3's record. The build blocks each On3 recruit by (class, ESPN team): the commitment's On3 school key through
 `cfb_team_aliases`' On3 rows, and CFBD's `committedTo` through CFBD's team names (CFBD ids are ESPN ids). Then it
 matches on normalized name + position, then the name alone, each only on a key unique on both sides; a tie stays
-unmatched (`no unique name match`), and so does a match to a CFBD recruit with no `athleteId`. CFBD leaves `athleteId` (and
-often `committedTo`) empty for many recruits, most in the 2014-17 classes, so those classes match less. The row's
-season is the class year and its team the committed school. Only recruits committed to a school the On3 directory
+unmatched (`no unique name match`). CFBD leaves `athleteId` (and often `committedTo`) empty for many recruits, most in
+the 2014-17 classes, and gives others a negative placeholder, which is no ESPN id and counts as empty. ESPN's own season
+rosters (`espn_roster_{season}.csv.gz`, release `espn_cfb_rosters`, 2013 on) then fill and check the CFBD matches
+(`roster_name`). A recruit's roster athlete is the only one of that name on the committed team in the class season or
+the next, first on a roster in the class season or later:
+- a recruit with no CFBD athlete takes it;
+- so does one whose CFBD athlete ESPN never lists under the recruit's name (CFBD links some recruits to a teammate with
+  the same surname);
+- where there is no roster athlete, a CFBD athlete under another name stays, because most are nicknames. It is dropped
+  (`CFBD's athlete is another player`) when another recruit is that athlete by name, or when the athlete was on a roster
+  before the class;
+- two recruits never share a roster athlete: one already matched to it under the same name keeps it, otherwise neither
+  gets it.
+
+Measured on the 2014-26 classes (2026-12-22): where CFBD and the rosters both name an athlete they agree on 98.0%. In
+the other 2.0% (417), 288 of CFBD's athletes play under another name, 104 are on no ESPN roster and 25 are ESPN
+duplicates of the same name (CFBD's is kept). The row's season is the class year and its team the committed school. Only recruits committed to a school the On3 directory
 maps are candidates (the 2026-11-03 directory capture: 151 programs, FBS and some FCS), so the rate is over those;
 the `sports247` rate counts only the candidates whose On3 record carries a 247 link (On3 lists fewer of them from the
 2023 class on: 707 of 2,546 candidates in 2025).

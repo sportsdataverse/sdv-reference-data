@@ -511,6 +511,93 @@ def test_recruit_tiers_on_a_synthetic_class(monkeypatch, tmp_path):
     assert rows.schema["season"] == pl.Int32 and rows.schema["athlete_id"] == pl.Utf8
 
 
+def _recruits_with_rosters(monkeypatch, tmp_path, on3, cfbd, rosters):
+    """_recruit_legs' On3 rows for {class: [(key, name)]}, {class: [(id, athlete, name)]} and {season: [(athlete, name)]},
+    all committed to / rostered at team 251."""
+    lg = tmp_path / "cfb"
+    lg.mkdir()
+
+    def write(name, rows, cols, **const):
+        df = pl.DataFrame(rows, schema=dict.fromkeys(cols, pl.Utf8), orient="row")
+        df = df.with_columns(pl.lit(v, pl.Utf8).alias(c) for c, v in const.items())
+        (lg / name).write_bytes(team_aliases._gz_csv(df))
+
+    for y, rows in on3.items():
+        write(
+            f"on3_recruits_{y}.csv.gz", rows, ["on3_person_key", "name"],
+            sports247_player_id=None, position="QB", status="Enrolled", on3_org_key="23628", on3_org_name="Texas",
+        )  # fmt: skip
+    for y, rows in cfbd.items():
+        write(
+            f"cfbd_recruits_{y}.csv.gz", rows, ["cfbd_recruit_id", "athlete_id", "name"],
+            committed_to="Texas", position="QB",
+        )  # fmt: skip
+    for y, rows in rosters.items():
+        write(f"espn_roster_{y}.csv.gz", rows, ["athlete_id", "full_name"], team_id="251")
+    monkeypatch.setattr(player_aliases, "RAW", tmp_path)
+    teams = pl.DataFrame({"committed_to": ["Texas"], "team_id": ["251"]})
+    monkeypatch.setattr(player_aliases, "_cfbd_team_ids", lambda: teams)
+    ta = pl.DataFrame({"source": ["on3"], "id_kind": ["school"], "source_id": ["23628"], "team_id": ["251"]})
+    rows = pl.concat(player_aliases._recruit_legs("cfb", ta)).filter(pl.col("source") == "on3")
+    assert rows["source_player_id"].is_unique().all()
+    return {r["source_player_id"]: (r["athlete_id"], r["match_method"], r["unmatched_reason"]) for r in rows.to_dicts()}
+
+
+def test_recruit_roster_tier_rules(monkeypatch, tmp_path):
+    """ESPN's rosters fill a recruit CFBD gives no athlete, and overrule CFBD only on a unique name match."""
+    on3 = {
+        2022: [
+            ("placeholder", "Al Ames"), ("no_cfbd", "Bo Best"), ("wrong_link", "Cam Cole"), ("nickname", "Tedarrell Dent"),
+            ("taken", "Dorian Ellis"), ("owner", "Ed Ellis"), ("older", "Fay Fox"), ("vet", "Gus Gray"),
+            ("tie", "Hal Hunt"), ("late", "Ian Ives"), ("dup_name", "Jo Jones"), ("gone", "Kit King"), ("twice", "Lee Long"),
+        ],
+        2023: [("twice_again", "Lee Long"), ("reclass", "Al Ames")],
+    }  # fmt: skip
+    cfbd = {
+        2022: [
+            ("c1", "-9", "Al Ames"), ("c3", "33", "Cam Cole"), ("c4", "4", "Tedarrell Dent"), ("c5", "5", "Dorian Ellis"),
+            ("c7", "7", "Fay Fox"), ("c11", "110", "Jo Jones"), ("c12", "-12", "Kit King"),
+        ],
+        2023: [("c15", "1", "Al Ames")],
+    }  # fmt: skip
+    rosters = {
+        2021: [("7", "Finn Fox"), ("8", "Gus Gray")],
+        2022: [
+            ("1", "Al Ames"), ("2", "Bo Best Jr."), ("3", "Cam Cole"), ("33", "Cy Cole"), ("4", "T.J. Dent"), ("5", "Ed Ellis"),
+            ("7", "Finn Fox"), ("8", "Gus Gray"), ("9", "Hal Hunt"), ("90", "Hal Hunt"), ("11", "Jo Jones"),
+            ("110", "Jo Jones"),
+        ],
+        2023: [("10", "Ian Ives"), ("13", "Lee Long")],
+        2024: [("12", "Kit King")],
+    }  # fmt: skip
+    got = _recruits_with_rosters(monkeypatch, tmp_path, on3, cfbd, rosters)
+    roster = lambda a: (a, "roster_name", None)
+    assert got["no_cfbd"] == roster("2")
+    assert got["wrong_link"] == roster("3")  # CFBD's 33 is Cy Cole
+    assert got["nickname"] == ("4", "name_position", None)  # no roster athlete of that name: CFBD's stays
+    assert got["owner"] == roster("5")
+    assert got["taken"] == (None, None, "CFBD's athlete is another player")  # 5 is Ed Ellis, a recruit himself
+    assert got["older"] == (None, None, "CFBD's athlete is another player")  # Finn Fox was on the 2021 roster
+    assert got["vet"][0] is None  # the only Gus Gray was there before the class
+    assert got["tie"][0] is None
+    assert got["late"] == roster("10")  # first on the roster the season after the class
+    assert got["dup_name"] == ("110", "name_position", None)  # ESPN lists him twice: CFBD's id stays
+    assert got["gone"][0] is None  # the placeholder is dropped, and 2024 is past the window
+    # one athlete in two classes: the recruit CFBD already ties to him by name keeps him, else neither gets him
+    assert got["reclass"] == ("1", "name_position", None)
+    assert got["placeholder"][0] is None
+    assert got["twice"][0] is None and got["twice_again"][0] is None
+
+
+def test_built_cfb_recruits_are_espn_athletes():
+    """No CFBD placeholder (negative) id, and no ESPN athlete on two recruits of one source."""
+    aliases, _, _ = built("cfb")
+    rec = aliases.filter(pl.col("source").is_in(["on3", "sports247"]))
+    assert rec.filter(pl.col("match_method") == "roster_name").height > 13_000
+    assert rec["athlete_id"].str.contains(r"^\d+$").all()
+    assert rec.select("source", "athlete_id").is_unique().all()
+
+
 def test_on3_rows_take_the_247_id_from_its_rating_link():
     item = {
         "person": {"key": 7353, "fullName": "Arch Manning", "position": {"abbr": "QB"}},
