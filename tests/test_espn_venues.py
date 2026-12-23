@@ -82,6 +82,27 @@ def test_venues_abroad_are_where_the_games_were():
     assert 2200 < venue("5779")["elevation_m"] < 2300
 
 
+def test_venues_are_at_the_building_not_the_middle_of_the_city():
+    """Each of these sat 8 to 33 km away, at the middle of ESPN's city: Roosevelt's field is in Arlington Heights (not
+    Chicago), New England's in Biddeford (not Portland), and the rest are on their schools' campuses."""
+    sites = {
+        "3844": ("Arlington Heights", "IL", 42.05, -87.97),
+        "6135": ("Biddeford", "ME", 43.46, -70.39),
+        "3802": ("New York", "NY", 40.873, -73.916),
+        "2048": ("New Orleans", "LA", 29.94, -90.12),
+        "2187": ("Charleston", "SC", 32.98, -80.07),
+        "854": ("Denver", "CO", 39.68, -104.96),
+        "2150": ("Philadelphia", "PA", 40.0, -75.24),
+        "4883": ("Fort Worth", "TX", 32.67, -97.28),
+    }
+    for venue_id, (city, state, lat, lon) in sites.items():
+        v = venue(venue_id)
+        assert (v["city"], v["state"]) == (city, state), venue_id
+        assert espn.haversine_km(lat, lon, v["latitude"], v["longitude"]) < 2, venue_id
+    # the Montego Bay arena is abroad, so its elevation comes from the terrain tiles
+    assert venue("5445")["elev_source"] == "terrain_tiles"
+
+
 def test_a_common_name_matches_only_near_its_city():
     """Tiger Stadium (LA) is LSU's; Alumni Field (Westfield, MA) is not the field 33 km away in Amherst."""
     assert venue("3958")["geo_source"] == "wikidata"
