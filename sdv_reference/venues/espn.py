@@ -605,7 +605,7 @@ def _key(lat: float, lon: float) -> str:
 def roofs(base: pl.DataFrame, curated: dict[str, bool]) -> pl.DataFrame:
     """`base` with `indoor` corrected: the curated answer, else indoors when a basketball league used the venue, else
     ESPN's flag. ESPN has dozens of basketball arenas outdoors, the Palace of Auburn Hills and Oracle Arena among them.
-    Hockey gives no such rule: the NHL plays in open-air stadiums every season."""
+    Hockey gives no such rule: the NHL also plays in open-air stadiums."""
     basketball = pl.col("leagues").str.split(",").list.set_intersection(BASKETBALL).list.len() > 0
     return base.with_columns(
         pl.coalesce(
