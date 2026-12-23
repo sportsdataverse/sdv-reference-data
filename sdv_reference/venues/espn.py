@@ -25,6 +25,9 @@ Sources, each snapshotted in raw/espn_venues/ so the build is offline:
   returns a coarse fallback, the Terrain Tiles on AWS (SRTM and national elevation models) at a building's point, or
   the curated value at a city's.
 - **Time zone:** the IANA zone at the point (timezonefinder, offline).
+- **Indoors:** whether the playing surface is under a roof, fixed or retractable. ESPN's own flag misses about 60
+  venues, so `roofs()` corrects it: a venue with basketball is indoors, and curated/espn_venue_roofs.csv settles the
+  rest (domes and rinks ESPN has outdoors, open-air stadiums it has indoors, basketball played outside).
 """
 
 from __future__ import annotations
@@ -53,6 +56,7 @@ ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "raw" / NAME
 OVERRIDES = ROOT / "curated" / "espn_venue_overrides.csv"
 PLACES = ROOT / "curated" / "espn_venue_places.csv"
+ROOFS = ROOT / "curated" / "espn_venue_roofs.csv"
 UA = {
     "User-Agent": "sportsdataverse sdv-reference-data venue build (https://github.com/sportsdataverse)"
 }
@@ -86,6 +90,7 @@ LEAGUES = {
     # September twice: a season's first games, and the end of the 2020 playoffs
     "nhl": League("hockey/nhl", 2011, True, months=(9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9)),
 }
+BASKETBALL = ["mbb", "wbb", "nba", "wnba"]
 GAZETTEER = "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_Gaz_{}_national.zip"
 WIKIDATA = "https://query.wikidata.org/sparql"
 # every item that is (a subclass of) a sports venue, in the US, with coordinates
@@ -597,8 +602,28 @@ def _key(lat: float, lon: float) -> str:
     return f"{lat:.4f},{lon:.4f}"
 
 
+def roofs(base: pl.DataFrame, curated: dict[str, bool]) -> pl.DataFrame:
+    """`base` with `indoor` corrected: the curated answer, else indoors when a basketball league used the venue, else
+    ESPN's flag. ESPN has dozens of basketball arenas outdoors, the Palace of Auburn Hills and Oracle Arena among them.
+    Hockey gives no such rule: the NHL plays in open-air stadiums every season."""
+    basketball = pl.col("leagues").str.split(",").list.set_intersection(BASKETBALL).list.len() > 0
+    return base.with_columns(
+        pl.coalesce(
+            pl.col("venue_id").replace_strict(curated, default=None, return_dtype=pl.Boolean),
+            pl.when(basketball).then(pl.lit(True)),
+            pl.col("indoor"),
+        ).alias("indoor")
+    )
+
+
+def curated_roofs() -> dict[str, bool]:
+    """venue_id -> indoor, from curated/espn_venue_roofs.csv."""
+    df = pl.read_csv(ROOFS, schema={"venue_id": pl.Utf8, "indoor": pl.Boolean, "note": pl.Utf8})
+    return dict(df.select("venue_id", "indoor").rows())
+
+
 def venue_base(sched: dict, core: dict) -> pl.DataFrame:
-    """One row per venue id: names seen (newest first), modal city and state, newest indoor flag, leagues, seasons
+    """One row per venue id: names seen (newest first), modal city and state, ESPN's newest indoor flag, leagues, seasons
     and games hosted. A game with no venue of its own is at its home team's venue unless it is neutral."""
     rows = []
     for league, seasons in sched.items():
@@ -813,7 +838,7 @@ def build() -> pl.DataFrame:
         read_json_gz(RAW / "schedule_venues.json.gz"),
         read_json_gz(RAW / "espn_core_venues.json.gz"),
     )
-    df = locate(base)
+    df = locate(roofs(base, curated_roofs()))
     epqs = read_json_gz(RAW / "epqs.json.gz")
     p = RAW / "terrain.json.gz"
     terrain = read_json_gz(p) if p.exists() else {}

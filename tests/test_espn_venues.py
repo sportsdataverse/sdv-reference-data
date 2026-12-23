@@ -124,6 +124,72 @@ def test_wikidata_matches_are_near_their_city():
     assert far == []
 
 
+@cache
+def espn_flags() -> pl.DataFrame:
+    """The table before `roofs()`: `indoor` as ESPN has it."""
+    return espn.venue_base(
+        read_json_gz(espn.RAW / "schedule_venues.json.gz"),
+        read_json_gz(espn.RAW / "espn_core_venues.json.gz"),
+    )
+
+
+def flips(base: pl.DataFrame, curated: dict[str, bool]) -> dict[str, bool]:
+    """venue_id -> indoor, where `roofs()` disagrees with ESPN."""
+    d = espn.roofs(base, curated).join(base.select("venue_id", was="indoor"), on="venue_id")
+    return dict(d.filter(pl.col("indoor").ne_missing(pl.col("was"))).select("venue_id", "indoor").rows())
+
+
+def test_known_roofs():
+    indoor = {
+        "7065": "SoFi Stadium",
+        "3714": "Fargodome",
+        "2145": "Gold Dome, Centenary's arena",
+        "3419": "The Palace of Auburn Hills",
+        "2465": "ORACLE Arena",
+        "1846": "Rexall Place, Edmonton",
+        "3687": "AT&T Stadium: a retractable roof counts",
+        "3950": "Superior Dome",
+    }
+    outdoor = {
+        "3736": "Giants Stadium",
+        "3724": "Floyd Casey Stadium",
+        "2068": "Robins Stadium: one ESPN id with the Robins Center",
+        "4205": "Petco Park: basketball outdoors",
+        "7380": "USS Abraham Lincoln: basketball on the flight deck",
+        "3798": "Lambeau Field",
+    }
+    assert {v: venue(v)["indoor"] for v in indoor | outdoor} == dict.fromkeys(indoor, True) | dict.fromkeys(outdoor, False)
+
+
+def test_every_venue_says_whether_it_is_indoors():
+    assert table()["indoor"].null_count() == 0
+
+
+def test_basketball_is_indoors_except_where_curated():
+    outside = table().filter(
+        (pl.col("indoor") == False)
+        & (pl.col("leagues").str.split(",").list.set_intersection(espn.BASKETBALL).list.len() > 0)
+    )
+    assert set(outside["venue_id"]) == {"2068", "4205", "7380"}
+
+
+def test_a_roof_is_never_put_on_a_football_stadium_by_the_basketball_rule_alone():
+    """ESPN shares some ids between a school's stadium and its arena (2068), so a football venue the rule moves indoors
+    is a dome or belongs in the curated file. The Fargodome is the one dome so far."""
+    ruled = flips(espn_flags(), espn.curated_roofs())
+    football = espn_flags().filter(pl.col("leagues").str.contains("cfb|nfl"))["venue_id"]
+    assert {v for v in ruled if v in set(football)} - set(espn.curated_roofs()) == {"3714"}
+
+
+def test_every_curated_roof_is_needed():
+    """A row the table would get right without it (ESPN fixed its flag, or the venue is gone) is stale: delete it."""
+    curated = espn.curated_roofs()
+    without = dict(espn.roofs(espn_flags(), {}).select("venue_id", "indoor").rows())
+    assert {v: without.get(v) for v in curated} == {v: not indoor for v, indoor in curated.items()}
+    rows = pl.read_csv(espn.ROOFS, infer_schema_length=0)
+    assert not rows["venue_id"].is_duplicated().any() and rows["note"].null_count() == 0
+
+
 def test_name_folding():
     assert espn.norm_venue("The Pit") == "pit"
     assert espn.norm_venue("Arena-Auditorium") == "arena auditorium"

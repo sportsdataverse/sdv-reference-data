@@ -475,7 +475,7 @@ counted anywhere.
 | elevation_m | Float64 | metres above sea level at the point |
 | elev_source | Utf8 | `usgs_epqs` (USGS 3DEP Elevation Point Query Service), `terrain_tiles` (Terrain Tiles on AWS, abroad, where 3DEP has no data) or `curated` |
 | tz | Utf8 | IANA time zone at the point (`America/Denver`, `America/Indiana/Indianapolis`, `Pacific/Honolulu`) |
-| indoor | Boolean | ESPN's flag, newest season |
+| indoor | Boolean | whether the playing surface is under a roof; a retractable roof counts, open or closed. ESPN's flag (newest season), except that every venue a basketball league used is indoors, and `curated/espn_venue_roofs.csv` overrides both. One ESPN id can cover two buildings: `2068` is Richmond's football stadium (outdoors) and its basketball arena |
 | leagues | Utf8 | comma-separated leagues whose schedules name the venue (`mbb,nba,wbb`) |
 | first_season, last_season | Int32 | league season keys (ending year for `mbb`/`wbb`/`nba`/`nhl`, starting year for `cfb`/`nfl`, calendar year for `wnba`) of the first and last schedule naming the venue |
 | n_games | Int32 | games played there, over every covered league and season |
