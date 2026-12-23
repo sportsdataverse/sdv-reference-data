@@ -83,11 +83,14 @@ def test_venues_abroad_are_where_the_games_were():
 
 
 def test_venues_are_at_the_building_not_the_middle_of_the_city():
-    """Each of these sat 8 to 33 km away, at the middle of ESPN's city: Roosevelt's field is in Arlington Heights (not
-    Chicago), New England's in Biddeford (not Portland), and the rest are on their schools' campuses."""
+    """Each of these sat 8 to 33 km away, at the middle of ESPN's city. Four are in another town than ESPN says:
+    Roosevelt's field (not Chicago), New England's (not Portland), West Liberty's (not Wheeling), Concord's (not
+    Princeton)."""
     sites = {
         "3844": ("Arlington Heights", "IL", 42.05, -87.97),
         "6135": ("Biddeford", "ME", 43.46, -70.39),
+        "5886": ("West Liberty", "WV", 40.16, -80.60),
+        "3667": ("Athens", "WV", 37.43, -81.00),
         "3802": ("New York", "NY", 40.873, -73.916),
         "2048": ("New Orleans", "LA", 29.94, -90.12),
         "2187": ("Charleston", "SC", 32.98, -80.07),
