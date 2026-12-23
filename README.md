@@ -39,8 +39,8 @@ Tags are releases of [sportsdataverse-data](https://github.com/sportsdataverse/s
 
 `mlb_parks` holds `mlb_park_dimensions`: each MLB venue's fence distances, capacity, turf, roof and location by season.
 `venues` holds `espn_venues`: every ESPN venue a covered league played at, with its latitude/longitude (the building's
-Wikidata point where one matches, else its city's), ground elevation (USGS 3DEP, Terrain Tiles abroad), IANA time zone and
-the leagues and seasons it hosted.
+Wikidata point where one matches, else its city's), ground elevation (USGS 3DEP, Terrain Tiles abroad), IANA time zone,
+whether it is indoors, and the leagues and seasons it hosted.
 `{mbb,wbb}_crosswalk` hold the stats.ncaa.org ↔ ESPN team crosswalk, keyed on the NCAA school (CONTRACT.md).
 `cfb_crosswalk` gets `cfb_espn_team_crosswalk`: one row per ESPN team-season with each provider's team id that season, read
 off `cfb_team_aliases`' season windows.
