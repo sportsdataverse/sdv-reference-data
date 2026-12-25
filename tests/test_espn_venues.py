@@ -220,14 +220,15 @@ def test_every_curated_roof_is_needed():
 
 
 def test_stadiums_no_schedule_names():
-    """Four stadiums ESPN has ids for, though the schedules list their games elsewhere or nowhere: they carry the
+    """Five stadiums ESPN has ids for, though the schedules list their games elsewhere or nowhere: they carry the
     seasons they hosted, count no games, and sit at the ground elevation of their city (Calgary ~1,050 m, Regina
-    ~577 m)."""
+    ~577 m, Denver ~1,580 m)."""
     want = {
         "1009": ("America/Edmonton", "nhl", 2011, 2011, 1050, 1150),
         "3804": ("America/New_York", "cfb", 2008, 2009, 20, 80),
         "3845": ("America/Regina", "nhl", 2020, 2020, 550, 600),
         "4112": ("America/Los_Angeles", "cfb", 2002, 2004, 0, 15),
+        "4259": ("America/Denver", "nhl", 2016, 2016, 1570, 1600),
     }
     assert set(espn.extras()["venue_id"]) == set(want)
     for vid, (tz, league, first, last, low, high) in want.items():
