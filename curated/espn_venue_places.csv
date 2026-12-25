@@ -42,6 +42,7 @@ Tucson,AZ,US,32.23,-110.95,,University of Arizona; city internal point ~80 m hig
 San Francisco,CA,US,37.77,-122.43,,SF city (Census place internal point lies offshore -> EPQS -42 m); elevation from EPQS
 Montreal,QC,CA,45.50,-73.57,,Montreal city center; elevation from the Terrain Tiles
 Calgary,AB,CA,51.05,-114.07,,Calgary city center; elevation from the Terrain Tiles
+Regina,SK,CA,50.445,-104.619,,Regina city center; elevation from the Terrain Tiles
 Edmonton,AB,CA,53.54,-113.49,,Edmonton city center; elevation from the Terrain Tiles
 Ottawa,ON,CA,45.35,-75.80,,Ottawa city center; elevation from the Terrain Tiles
 Winnipeg,MB,CA,49.89,-97.14,,Winnipeg city center; elevation from the Terrain Tiles
