@@ -130,12 +130,17 @@ def test_time_zones_follow_the_point():
     assert tz("Tallahassee", "FL") == {"America/New_York"}
 
 
-def test_wikidata_matches_are_near_their_city():
-    """A matched building is within MATCH_KM of its city's point (the curated place where there is one, else the
-    Census point, as the build uses): never a namesake in another state."""
+def city_points() -> dict[str, tuple[float, float]]:
+    """City and state -> (lat, lon) as the build uses it: the curated place where there is one, else the Census point."""
     points = {k: (v[1], v[2]) for k, v in read_json_gz(espn.RAW / "census_places.json.gz").items() if v}
     for r in pl.read_csv(espn.PLACES, infer_schema_length=0).iter_rows(named=True):
         points[f"{r['city']}|{r['state']}"] = (float(r["latitude"]), float(r["longitude"]))
+    return points
+
+
+def test_wikidata_matches_are_near_their_city():
+    """A matched building is within MATCH_KM of its city's point: never a namesake in another state."""
+    points = city_points()
     wd = table().filter(pl.col("geo_source") == "wikidata")
     assert wd.height > 300
     far = []
@@ -278,12 +283,12 @@ def test_two_buildings_of_one_name_are_settled_by_hand():
     base = espn.venue_base(
         read_json_gz(espn.RAW / "schedule_venues.json.gz"), read_json_gz(espn.RAW / "espn_core_venues.json.gz")
     )
-    census, by_name = read_json_gz(espn.RAW / "census_places.json.gz"), espn.wikidata_by_name()
+    points, by_name = city_points(), espn.wikidata_by_name()
     clash = set()
     for r in base.iter_rows(named=True):
-        place = census.get(f"{r['city']}|{r['state']}")
-        if place:
-            at = list(espn.wikidata_hits(r["names"], place[1], place[2], by_name).values())
+        point = points.get(f"{r['city']}|{r['state']}")
+        if point:
+            at = list(espn.wikidata_hits(r["names"], *point, by_name).values())
             if any(espn.haversine_km(*a, *b) > 0.3 for a in at for b in at):
                 clash.add(r["venue_id"])
     pins = pl.read_csv(espn.OVERRIDES, infer_schema_length=0).filter(pl.col("latitude").is_not_null())
