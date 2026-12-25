@@ -778,19 +778,35 @@ def venue_base(sched: dict, core: dict) -> pl.DataFrame:
     ).sort("venue_id")
 
 
-def locate(base: pl.DataFrame) -> pl.DataFrame:
-    """`base` with latitude, longitude, geo_source, wikidata_id, country and (curated only) elevation_m."""
-    census = read_json_gz(RAW / "census_places.json.gz")
-    wd = read_json_gz(RAW / "wikidata_venues.json.gz")
+def wikidata_by_name() -> dict[str, list[tuple[str, float, float]]]:
+    """Folded venue name -> the Wikidata items with that label or alias, as (item, latitude, longitude)."""
     p = RAW / "wikidata_abroad.json.gz"
     abroad = read_json_gz(p) if p.exists() else {}
-    by_name: dict[str, list] = {}
-    for qid, label, aliases, lat, lon in wd:
+    by_name: dict[str, list[tuple[str, float, float]]] = {}
+    for qid, label, aliases, lat, lon in read_json_gz(RAW / "wikidata_venues.json.gz"):
         for n in {norm_venue(label), *(norm_venue(a) for a in aliases)}:
             if n:
                 by_name.setdefault(n, []).append((qid, lat, lon))
     for name, found in abroad.items():
         by_name.setdefault(norm_venue(name), []).extend(tuple(h) for h in found)
+    return by_name
+
+
+def wikidata_hits(names: list[str] | None, lat: float, lon: float, by_name: dict) -> dict[str, tuple[float, float]]:
+    """The Wikidata items a venue's names match near its city: item -> (latitude, longitude). More than one is usually
+    an arena and the one it replaced, which only curated/espn_venue_overrides.csv can tell apart."""
+    return {
+        q: (la, lo)
+        for n in (names or [])
+        for q, la, lo in by_name.get(norm_venue(n), [])
+        if haversine_km(lat, lon, la, lo) <= (NAMESAKE_KM if n.endswith(")") else MATCH_KM)
+    }
+
+
+def locate(base: pl.DataFrame) -> pl.DataFrame:
+    """`base` with latitude, longitude, geo_source, wikidata_id, country and (curated only) elevation_m."""
+    census = read_json_gz(RAW / "census_places.json.gz")
+    by_name = wikidata_by_name()
     places = {
         (r["city"], r["state"]): r
         for r in pl.read_csv(PLACES, infer_schema_length=0).iter_rows(named=True)
@@ -830,13 +846,7 @@ def locate(base: pl.DataFrame) -> pl.DataFrame:
                 longitude=round(city_pt[1], 5),
                 geo_source=city_pt[2],
             )
-            hits = {
-                q: (la, lo)
-                for n in (r["names"] or [])
-                for q, la, lo in by_name.get(norm_venue(n), [])
-                if haversine_km(city_pt[0], city_pt[1], la, lo)
-                <= (NAMESAKE_KM if n.endswith(")") else MATCH_KM)
-            }
+            hits = wikidata_hits(r["names"], city_pt[0], city_pt[1], by_name)
             if hits:
                 qid = min(
                     hits, key=lambda q: haversine_km(city_pt[0], city_pt[1], *hits[q])

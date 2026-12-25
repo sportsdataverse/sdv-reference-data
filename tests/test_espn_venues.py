@@ -130,12 +130,17 @@ def test_time_zones_follow_the_point():
     assert tz("Tallahassee", "FL") == {"America/New_York"}
 
 
-def test_wikidata_matches_are_near_their_city():
-    """A matched building is within MATCH_KM of its city's point (the curated place where there is one, else the
-    Census point, as the build uses): never a namesake in another state."""
+def city_points() -> dict[str, tuple[float, float]]:
+    """City and state -> (lat, lon) as the build uses it: the curated place where there is one, else the Census point."""
     points = {k: (v[1], v[2]) for k, v in read_json_gz(espn.RAW / "census_places.json.gz").items() if v}
     for r in pl.read_csv(espn.PLACES, infer_schema_length=0).iter_rows(named=True):
         points[f"{r['city']}|{r['state']}"] = (float(r["latitude"]), float(r["longitude"]))
+    return points
+
+
+def test_wikidata_matches_are_near_their_city():
+    """A matched building is within MATCH_KM of its city's point: never a namesake in another state."""
+    points = city_points()
     wd = table().filter(pl.col("geo_source") == "wikidata")
     assert wd.height > 300
     far = []
@@ -253,6 +258,42 @@ def test_a_namesake_city_is_corrected():
         "NJ",
         "America/New_York",
     )
+
+
+def test_an_arena_is_not_put_where_the_one_it_replaced_stood():
+    """Wikidata has the old and the new building under one name. Each is within 200 m of the building in use, by the
+    location Wikidata gives the item that was open in the seasons the venue hosted."""
+    want = {
+        "1830": (40.750501, -73.993453),  # Madison Square Garden, open since 1968
+        "2228": (47.666222, -117.422778),  # Spokane Arena, since 1995
+        "3830": (39.180833, -86.525556),  # Indiana's Memorial Stadium, since 1960
+        "4043": (35.186389, -80.912778),  # Charlotte Coliseum, 1988 to 2007
+        "11938": (42.772972, -78.792194),  # Highmark Stadium, 2026
+        "3883": (42.773611, -78.786944),  # the old one, 1973 to 2025
+        "4102": (40.829569, -73.926392),  # Yankee Stadium, since 2009
+    }
+    for vid, (lat, lon) in want.items():
+        v = venue(vid)
+        assert espn.haversine_km(v["latitude"], v["longitude"], lat, lon) < 0.2, vid
+
+
+def test_two_buildings_of_one_name_are_settled_by_hand():
+    """A venue whose names match Wikidata items over 300 m apart needs a pin in curated/espn_venue_overrides.csv: the
+    nearest to the middle of the city was the wrong building for five of seven."""
+    base = espn.venue_base(
+        read_json_gz(espn.RAW / "schedule_venues.json.gz"), read_json_gz(espn.RAW / "espn_core_venues.json.gz")
+    )
+    points, by_name = city_points(), espn.wikidata_by_name()
+    clash = set()
+    for r in base.iter_rows(named=True):
+        point = points.get(f"{r['city']}|{r['state']}")
+        if point:
+            at = list(espn.wikidata_hits(r["names"], *point, by_name).values())
+            if any(espn.haversine_km(*a, *b) > 0.3 for a in at for b in at):
+                clash.add(r["venue_id"])
+    pins = pl.read_csv(espn.OVERRIDES, infer_schema_length=0).filter(pl.col("latitude").is_not_null())
+    assert {"1830", "2228", "3830", "4043", "11938"} <= clash
+    assert clash <= set(pins["venue_id"])
 
 
 def test_name_folding():
