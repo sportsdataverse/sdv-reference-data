@@ -16,6 +16,7 @@ Sources, each snapshotted in raw/espn_venues/ so the build is offline:
   whose own venue is missing (common before 2015, nearly every WBB game before 2010) is at its home team's
   venue unless it is at a neutral site. Venues no schedule names with a city are looked up once in ESPN's core venue
   API.
+  curated/espn_venue_extras.csv adds the stadiums of games that every schedule lists elsewhere or nowhere.
 - **Where each venue is:** in order, a curated pin (curated/espn_venue_overrides.csv), the venue's Wikidata item
   (CC0) when one of its ESPN names matches the item's label or an alias within MATCH_KM of its city (NAMESAKE_KM for a
   common name), the US Census Gazetteer place (or county subdivision) for its city, and a curated place (curated/espn_venue_places.csv:
@@ -55,6 +56,7 @@ NAME = "espn_venues"
 ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "raw" / NAME
 OVERRIDES = ROOT / "curated" / "espn_venue_overrides.csv"
+EXTRAS = ROOT / "curated" / "espn_venue_extras.csv"
 PLACES = ROOT / "curated" / "espn_venue_places.csv"
 ROOFS = ROOT / "curated" / "espn_venue_roofs.csv"
 UA = {
@@ -622,10 +624,41 @@ def curated_roofs() -> dict[str, bool]:
     return dict(df.select("venue_id", "indoor").rows())
 
 
+def extras() -> pl.DataFrame:
+    """Venues ESPN has an id for and a covered league played at, though every schedule lists the game elsewhere or
+    nowhere, from curated/espn_venue_extras.csv. The name, city, state and roof are ESPN's."""
+    text = ("venue_id", "league", "name", "city", "state", "note")
+    return pl.read_csv(
+        EXTRAS,
+        schema_overrides={
+            **dict.fromkeys(text, pl.Utf8),
+            "first_season": pl.Int32,
+            "last_season": pl.Int32,
+            "indoor": pl.Boolean,
+        },
+    )
+
+
 def venue_base(sched: dict, core: dict) -> pl.DataFrame:
     """One row per venue id: names seen (newest first), modal city and state, ESPN's newest indoor flag, leagues, seasons
-    and games hosted. A game with no venue of its own is at its home team's venue unless it is neutral."""
-    rows = []
+    and games hosted. A game with no venue of its own is at its home team's venue unless it is neutral.
+    curated/espn_venue_extras.csv adds venues that hosted a game but that no schedule names, with no games counted."""
+    rows = [
+        dict(
+            league=x["league"],
+            season=season,
+            venue_id=x["venue_id"],
+            games=0,
+            neutral=0,
+            own=True,
+            name=x["name"],
+            city=x["city"],
+            state=x["state"],
+            indoor=x["indoor"],
+        )
+        for x in extras().iter_rows(named=True)
+        for season in (x["first_season"], x["last_season"])
+    ]
     for league, seasons in sched.items():
         for season, ss in seasons.items():
             for vid, home, neutral, name, city, state, indoor, games in ss["games"]:

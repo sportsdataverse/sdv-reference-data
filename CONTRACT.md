@@ -463,6 +463,9 @@ A schedule row whose own venue is missing (about 12% of MBB games before 2015, n
 counts toward its home team's venue unless the game is at a neutral site; a neutral-site game with no venue is not
 counted anywhere.
 
+Four stadiums that no schedule names, because ESPN lists their games at another stadium or at none, come from
+`curated/espn_venue_extras.csv`. They have ESPN's id, the seasons of those games and `n_games` 0.
+
 | column | type | |
 |---|---|---|
 | venue_id | Utf8 | ESPN venue id (`venue.id` in ESPN schedules and game summaries; the schedules' `home_venue_id` / `away_venue_id`) |

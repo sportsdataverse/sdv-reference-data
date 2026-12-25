@@ -214,6 +214,47 @@ def test_every_curated_roof_is_needed():
     assert not rows["venue_id"].is_duplicated().any() and rows["note"].null_count() == 0
 
 
+def test_stadiums_no_schedule_names():
+    """Four stadiums ESPN has ids for, though the schedules list their games elsewhere or nowhere: they carry the
+    seasons they hosted, count no games, and sit at the ground elevation of their city (Calgary ~1,050 m, Regina
+    ~577 m)."""
+    want = {
+        "1009": ("America/Edmonton", "nhl", 2011, 2011, 1050, 1150),
+        "3804": ("America/New_York", "cfb", 2008, 2009, 20, 80),
+        "3845": ("America/Regina", "nhl", 2020, 2020, 550, 600),
+        "4112": ("America/Los_Angeles", "cfb", 2002, 2004, 0, 15),
+    }
+    assert set(espn.extras()["venue_id"]) == set(want)
+    for vid, (tz, league, first, last, low, high) in want.items():
+        v = venue(vid)
+        assert (v["tz"], v["leagues"], v["first_season"], v["last_season"]) == (tz, league, first, last)
+        assert v["n_games"] == 0 and v["indoor"] is False
+        assert low < v["elevation_m"] < high
+
+
+def test_every_extra_venue_is_needed():
+    """A row for a venue that a schedule names by now is stale: delete it."""
+    sched = read_json_gz(espn.RAW / "schedule_venues.json.gz")
+    named = {
+        v for lg in sched.values() for ss in lg.values() for g in ss["games"] for v in g[:2] if v
+    } | {v for lg in sched.values() for ss in lg.values() for v in ss["team_venues"]}
+    rows = espn.extras()
+    assert not set(rows["venue_id"]) & named
+    assert not rows["venue_id"].is_duplicated().any() and rows["note"].null_count() == 0
+
+
+def test_a_namesake_city_is_corrected():
+    """ESPN puts the Civic Center of Anderson, SC in Indiana, and Saint Peter's stadium in Springfield, MO."""
+    anderson, saint_peters = venue("3434"), venue("3778")
+    assert (anderson["state"], anderson["tz"]) == ("SC", "America/New_York")
+    assert 200 < anderson["elevation_m"] < 260
+    assert (saint_peters["city"], saint_peters["state"], saint_peters["tz"]) == (
+        "Jersey City",
+        "NJ",
+        "America/New_York",
+    )
+
+
 def test_name_folding():
     assert espn.norm_venue("The Pit") == "pit"
     assert espn.norm_venue("Arena-Auditorium") == "arena auditorium"
