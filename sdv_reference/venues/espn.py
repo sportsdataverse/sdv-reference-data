@@ -29,6 +29,8 @@ Sources, each snapshotted in raw/espn_venues/ so the build is offline:
 - **Indoors:** whether the playing surface is under a roof, fixed or retractable. ESPN's own flag misses about 60
   venues, so `roofs()` corrects it: a venue with basketball is indoors, and curated/espn_venue_roofs.csv settles the
   rest (domes and rinks ESPN has outdoors, open-air stadiums it has indoors, basketball played outside).
+- **NFL stadium codes:** nflverse's `stadium_id`, from curated/espn_venue_nfl_stadiums.csv, joins the table to
+  nflverse schedules and play-by-play.
 """
 
 from __future__ import annotations
@@ -59,6 +61,7 @@ OVERRIDES = ROOT / "curated" / "espn_venue_overrides.csv"
 EXTRAS = ROOT / "curated" / "espn_venue_extras.csv"
 PLACES = ROOT / "curated" / "espn_venue_places.csv"
 ROOFS = ROOT / "curated" / "espn_venue_roofs.csv"
+NFL_STADIUMS = ROOT / "curated" / "espn_venue_nfl_stadiums.csv"
 UA = {
     "User-Agent": "sportsdataverse sdv-reference-data venue build (https://github.com/sportsdataverse)"
 }
@@ -159,6 +162,7 @@ SCHEMA: dict[str, pl.DataType] = {
     "n_games": pl.Int32,
     "n_neutral_games": pl.Int32,
     "notes": pl.Utf8,
+    "nfl_stadium_id": pl.Utf8,
 }
 GEO_SOURCES = {
     "curated_venue",
@@ -624,6 +628,12 @@ def curated_roofs() -> dict[str, bool]:
     return dict(df.select("venue_id", "indoor").rows())
 
 
+def nfl_stadiums() -> dict[str, str]:
+    """venue_id -> nflverse's `stadium_id`, from curated/espn_venue_nfl_stadiums.csv."""
+    df = pl.read_csv(NFL_STADIUMS, infer_schema_length=0)
+    return dict(df.select("venue_id", "nfl_stadium_id").rows())
+
+
 def extras() -> pl.DataFrame:
     """Venues ESPN has an id for and a covered league played at, though every schedule lists the game elsewhere or
     nowhere, from curated/espn_venue_extras.csv. The name, city, state and roof are ESPN's."""
@@ -903,6 +913,9 @@ def build() -> pl.DataFrame:
         pl.Series("elev_source", src, pl.Utf8),
         pl.Series("tz", tz, pl.Utf8),
         pl.col("names").list.first().alias("venue_name"),
+        pl.col("venue_id")
+        .replace_strict(nfl_stadiums(), default=None, return_dtype=pl.Utf8)
+        .alias("nfl_stadium_id"),
     )
     return df.select([pl.col(c).cast(t) for c, t in SCHEMA.items()]).sort("venue_id")
 
