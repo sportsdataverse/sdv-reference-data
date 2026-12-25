@@ -84,6 +84,8 @@ season key. The ending year is used for NBA, NHL, college basketball and college
 
 ### **Load a table**
 
+This needs `pip install pandas pyarrow`, which `uv sync` here does not add.
+
 ```python
 import pandas as pd
 
