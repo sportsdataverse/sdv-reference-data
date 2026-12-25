@@ -1,9 +1,36 @@
-# sdv-reference-data
+# **sdv-reference-data** <a href='https://py.sportsdataverse.org'><img alt="sportsdataverse-py logo" src='https://raw.githubusercontent.com/sportsdataverse/sportsdataverse-py/main/docs/static/img/sdv-py-logo.png' align="right" width="20%" min-width="100px"/></a>
 
-Season-by-season reference data for SportsDataverse leagues. For each league it records:
-- which conference, division and subdivision each team was in, season by season;
-- what each group was called, abbreviated and parented at the time;
-- every name and id other sources use for it.
+**Conferences, divisions, team names, ids and venues for SportsDataverse leagues, season by season.**
+
+<!-- badges: start -->
+
+[![License: CC BY 4.0](https://img.shields.io/badge/License-CC%20BY%204.0-blue.svg?style=for-the-badge)](https://github.com/sportsdataverse/sdv-reference-data/blob/main/LICENSE)
+[![Contributors](https://img.shields.io/github/contributors/sportsdataverse/sdv-reference-data?style=for-the-badge)](https://github.com/sportsdataverse/sdv-reference-data/graphs/contributors)
+[![GitHub stars](https://img.shields.io/github/stars/sportsdataverse/sdv-reference-data?logo=github&style=for-the-badge)](https://github.com/sportsdataverse/sdv-reference-data)
+[![X Follow](https://img.shields.io/twitter/follow/SportsDataverse?color=blue&label=%40SportsDataverse&logo=x&style=for-the-badge)](https://x.com/SportsDataverse)
+
+<!-- badges: end -->
+
+This repository records what the leagues looked like in each season: which conference, division and subdivision each team
+was in, what each group was called at the time, and every name and id that other sources use for it. It also builds the
+tables of ballparks and venues.
+
+The finished tables are published as releases on
+[sportsdataverse-data](https://github.com/sportsdataverse/sportsdataverse-data/releases). The sources they were built from
+are saved here, so a build needs no network.
+
+## **Pipeline diagram**
+
+```mermaid
+flowchart LR
+    S[league sites, ESPN,<br/>published crosswalks] -->|10 fetch| R[raw/]
+    H[hand-checked rows<br/>with their sources] --> C[curated/]
+    R -->|20 build| B[tables, checked<br/>against CONTRACT.md]
+    C --> B
+    B -->|30 publish| P[sportsdataverse-data releases]
+```
+
+## **What it produces**
 
 | League | Seasons | Published as |
 |---|---|---|
@@ -26,7 +53,7 @@ Season-by-season reference data for SportsDataverse leagues. For each league it 
 | NCAA school ↔ ESPN team, D-I college softball | 1982–2025 | `ncaa_softball_crosswalk` |
 
 Tags are releases of [sportsdataverse-data](https://github.com/sportsdataverse/sportsdataverse-data). Each
-`{league}_groups` tag holds four tables, in parquet and csv:
+`{league}_groups` tag holds these tables, in parquet and csv:
 - `{league}_groups`
 - `{league}_group_seasons`
 - `{league}_group_aliases`
@@ -48,14 +75,103 @@ off `cfb_team_aliases`' season windows.
 ids are separate id systems; `ncaa_{baseball,softball}_team_group_seasons` repeat each school they map under the ESPN
 id (`team_id_source` `espn`).
 
+### **Columns and ids**
+
 [CONTRACT.md](CONTRACT.md) defines the columns, the SDV group ids (`{league}:{slug}`, one per lineage) and each league's
 season key. The ending year is used for NBA, NHL, college basketball and college hockey.
 
-## How it's built
+## **Usage**
+
+### **Load a table**
+
+```python
+import pandas as pd
+
+url = (
+    "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/"
+    "cfb_groups/cfb_team_group_seasons.parquet"
+)
+teams = pd.read_parquet(url)
+bc = teams[(teams["season"] == 2010) & (teams["team_name"] == "Boston College")]
+bc[["subdivision_id", "conference_id", "division_id"]].values.tolist()
+# [['cfb:fbs', 'cfb:acc', 'cfb:acc-atlantic']]
+```
+
+### **Rebuild the tables**
+
+```sh
+uv run python -m sdv_reference.build   # offline, from raw/ and curated/
+uv run pytest
+```
+
+This publishes nothing. `scripts/run_pipeline.sh cfb` does the whole run for one league: fetch, build, commit the new
+sources and **publish**.
+
+## **Repository layout**
+
+<!-- BEGIN GENERATED: layout -->
+
+```
+sdv-reference-data/
+├── curated/
+├── raw/
+│   ├── cfb/
+│   ├── espn_venues/
+│   ├── mbb/
+│   ├── mbb_crosswalk/
+│   ├── mlb/
+│   ├── mlb_parks/
+│   ├── nba/
+│   ├── ncaa_baseball/
+│   └── … 12 more
+├── scripts/   # bash drivers (the daily/weekly entry points)
+│   ├── pipeline/
+│   └── run_pipeline.sh
+├── sdv_reference/
+│   ├── crosswalks/
+│   ├── leagues/
+│   ├── parks/
+│   └── venues/
+└── tests/   # test suite
+    ├── test_cfb.py
+    ├── test_cfb_crosswalk.py
+    ├── test_espn.py
+    ├── test_espn_venues.py
+    ├── test_mbb.py
+    ├── test_mlb.py
+    ├── test_mlb_parks.py
+    ├── test_nba.py
+    ├── test_ncaa_baseball.py
+    ├── test_ncaa_baseball_crosswalk.py
+    ├── test_ncaa_espn_crosswalk.py
+    ├── test_ncaa_hockey.py
+    ├── test_ncaa_softball.py
+    ├── test_ncaa_softball_crosswalk.py
+    ├── test_nfl.py
+    ├── test_nhl.py
+    └── … 10 more
+```
+
+<!-- END GENERATED: layout -->
+
+## **Reports & explainers**
+
+- [CONTRACT.md](CONTRACT.md): columns, ids and season keys. A build that breaks it fails.
+- [RUNBOOK.md](RUNBOOK.md): how to run each stage, and what to do when one fails.
+
+<!-- BEGIN GENERATED: reports -->
+
+| Report | What it is | Last updated |
+|---|---|---|
+| _none yet_ | — | — |
+
+<!-- END GENERATED: reports -->
+
+### **How the tables are built**
 
 - `sdv_reference/leagues/{league}.py` has a `fetch()` that snapshots the league's sources into `raw/{league}/`
   (`sdv_reference/parks/{league}.py` into `raw/{league}_parks/`, `sdv_reference/crosswalks/{league}.py` into
-  `raw/{league}_crosswalk/`, from the local sdv-py and ncaa-{league}-hoops-raw checkouts; `sdv_reference/team_aliases.py`
+  `raw/{league}_crosswalk/`, from the local sportsdataverse-py and ncaa-{league}-hoops-raw checkouts; `sdv_reference/team_aliases.py`
   into `raw/team_aliases/{league}/`, from the published team crosswalks and the local nfl-raw checkout;
   `sdv_reference/team_directories.py`, run by hand and not by stage 10, into `raw/team_aliases/{source}/`, from the
   247Sports, On3, Fox, Yahoo and CBS team directories;
@@ -71,16 +187,98 @@ season key. The ending year is used for NBA, NHL, college basketball and college
 - Each league is cross-checked against a second source where one exists (`sources_agree`), and tested against real
   realignments.
 
+## **Automation & status**
+
+There are no workflows here. The pipeline runs by hand or from a server's schedule, as [RUNBOOK.md](RUNBOOK.md) describes.
+
+<!-- BEGIN GENERATED: status -->
+
+| workflow | schedule | last run |
+|---|---|---|
+| _none_ | — | — |
+
+| release tag | assets | size | last publish |
+|---|---:|---:|---|
+| [`cfb_groups`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/cfb_groups) | 329 | 101.7 MB | 2026-12-22 |
+
+<!-- END GENERATED: status -->
+
+## **Consumers**
+
+- [sportsdataverse-py](https://github.com/sportsdataverse/sportsdataverse-py), and the R packages, load the releases.
+- [baseballr](https://github.com/BillPetti/baseballr) loads the baseball groups and `mlb_parks`.
+- [fastRhockey](https://github.com/sportsdataverse/fastRhockey) loads the hockey groups.
+
+## **Stage inventory**
+
+| Stage | Script | What it does |
+|---|---|---|
+| 10 | `scripts/pipeline/10_fetch_sources.sh` | Saves the newest seasons of each source into `raw/` |
+| 20 | `scripts/pipeline/20_build_tables.sh` | Builds the tables offline and checks them against the contract |
+| 25 | `scripts/pipeline/25_commit_raw.sh` | Runs the tests and commits new sources to `main` |
+| 30 | `scripts/pipeline/30_publish_releases.sh` | Uploads only the files that changed |
+| all | `scripts/run_pipeline.sh` | Runs the stages in order |
+
+## **Maintainer setup**
+
 ```sh
-scripts/run_pipeline.sh cfb        # fetch -> build -> publish one league (RUNBOOK.md)
-uv run python -m sdv_reference.build
+uv sync
 uv run pytest
 ```
 
-The research behind the source choices is in ClaudeCowork `notes/2026-09-26-conference-reference/`, and the design
-in `specs/2026-09-26-sdv-identity-reference-design.md`.
+Some sources refuse a server's address. Fetching then goes through the proxy in `SDV_API_PROXY`. Publishing needs a GitHub
+token in `GH_TOKEN`.
+[RUNBOOK.md](RUNBOOK.md) lists what each stage needs.
 
-## License
+## **The SportsDataverse**
+
+`sdv-reference-data` is part of the [SportsDataverse](https://sportsdataverse.org/), a set of
+open-source packages for sports data. It builds the reference tables: groups, names, ids, parks and venues.
+
+| Package | Sport / Scope |
+|---|---|
+| [**cfbfastR**](https://cfbfastR.sportsdataverse.org/) | College football |
+| [**hoopR**](https://hoopR.sportsdataverse.org/) | Men's basketball (NBA and NCAA) |
+| [**wehoop**](https://wehoop.sportsdataverse.org/) | Women's basketball (WNBA and NCAA) |
+| [**fastRhockey**](https://fastRhockey.sportsdataverse.org/) | Hockey (NHL and PWHL) |
+| [**baseballr**](https://billpetti.github.io/baseballr/) | Baseball (MLB, MiLB, NCAA) |
+| [**softballR**](https://github.com/sportsdataverse/softballR) | College softball |
+| [**oddsapiR**](https://oddsapiR.sportsdataverse.org/) | Sports betting odds |
+| [**recruitR**](https://recruitR.sportsdataverse.org/) | College football recruiting |
+| [**usfootballR**](https://usfootballR.sportsdataverse.org/) | US soccer |
+| [**cfbseedR**](https://cfbseedR.sportsdataverse.org/) · [**cfb4th**](https://cfb4th.sportsdataverse.org/) | CFB playoff simulation · fourth-down decisions |
+| [**cfbplotR**](https://cfbplotR.sportsdataverse.org/) · [**sdvplotR**](https://sdvplotR.sportsdataverse.org/) · [**sportyR**](https://sportyR.sportsdataverse.org/) | Logos, colors, tables · playing surfaces |
+| [**sportsdataverse-R**](https://r.sportsdataverse.org/) | Umbrella R metapackage |
+| [**sportsdataverse-py**](https://py.sportsdataverse.org/) · [**sportsdataverse.js**](https://js.sportsdataverse.org/) | Python and Node.js |
+
+See the full ecosystem at [sportsdataverse.org](https://sportsdataverse.org/).
+
+## **Follow the [SportsDataverse](https://x.com/SportsDataverse) on X and star this repo**
+
+[![X Follow](https://img.shields.io/twitter/follow/SportsDataverse?color=blue&label=%40SportsDataverse&logo=x&style=for-the-badge)](https://x.com/SportsDataverse)
+
+[![GitHub stars](https://img.shields.io/github/stars/sportsdataverse/sdv-reference-data.svg?color=eee&logo=github&style=for-the-badge&label=Star%20sdv--reference--data&maxAge=2592000)](https://github.com/sportsdataverse/sdv-reference-data)
+
+## **Our Authors**
+
+- [Saiem Gilani](https://x.com/saiemgilani)
+  <a href="https://x.com/saiemgilani" target="blank"><img src="https://img.shields.io/twitter/follow/saiemgilani?color=blue&label=%40saiemgilani&logo=x&style=for-the-badge" alt="@saiemgilani" /></a>
+  <a href="https://github.com/saiemgilani" target="blank"><img src="https://img.shields.io/github/followers/saiemgilani?color=eee&logo=Github&style=for-the-badge" alt="@saiemgilani" /></a>
+
+## **Citations**
+
+To cite this data in publications, please use:
+
+```bibtex
+@misc{sdv_reference_data,
+  author = {Gilani, Saiem},
+  title = {sdv-reference-data: reference tables for the SportsDataverse},
+  url = {https://github.com/sportsdataverse/sdv-reference-data},
+  year = {2026}
+}
+```
+
+## **License**
 
 The data in this repository and its releases is licensed under the [Creative Commons Attribution 4.0 International license (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/); see [LICENSE](LICENSE). You may share and adapt SportsDataverse's part of it for any purpose, including commercially, as long as you give credit. Suggested credit: "Data: SportsDataverse (sportsdataverse.org), CC BY 4.0."
 
