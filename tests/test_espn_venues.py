@@ -249,6 +249,43 @@ def test_every_extra_venue_is_needed():
     assert not rows["venue_id"].is_duplicated().any() and rows["note"].null_count() == 0
 
 
+# games whose venue and nflverse code disagree: nflverse files a game abroad under the home team's code, or one of the
+# two is wrong about the site (2006_11_OAK_KC and 2010_10_HOU_JAX have the wrong ESPN game, and ESPN lists the Colts'
+# 2006 and 2007 games at the stadium that opened in 2008)
+OTHER_SITE = {
+    ("CLE00", "5534"): 1,
+    ("IND00", "7696"): 1,
+    ("IND99", "3812"): 18,
+    ("JAX00", "2455"): 1,
+    ("JAX00", "3970"): 1,
+    ("JAX00", "5534"): 1,
+    ("KAN00", "3948"): 1,
+    ("LAX01", "8748"): 1,
+    ("MIA00", "1353"): 1,
+    ("NYC01", "5534"): 1,
+    ("PIT00", "4737"): 1,
+}
+
+
+def test_nfl_stadium_codes_are_the_ones_their_games_carry():
+    """Every NFL game of 2006 to 2026, joined to nflverse's schedule on ESPN's game id (counts taken 2026-12-25)."""
+    games = pl.read_csv(espn.ROOT / "tests" / "fixtures" / "nfl_stadium_games.csv", schema_overrides={"venue_id": pl.Utf8})
+    assert games["games"].sum() == 5703
+    codes = dict(table().select("venue_id", "nfl_stadium_id").rows())
+    off = {(s, v): n for s, v, n in games.select("stadium_id", "venue_id", "games").rows() if codes[v] != s}
+    assert off == OTHER_SITE
+    # the rest are stadiums of 1999 to 2005, before ESPN names the site of most games
+    older = {c for v, c in codes.items() if c and v not in set(games["venue_id"])}
+    assert older == {"BRG00", "CHI99", "PHI99", "PHO99", "SAN00", "SEA99"}
+
+
+def test_every_nfl_stadium_row_is_a_venue():
+    rows = pl.read_csv(espn.NFL_STADIUMS, infer_schema_length=0)
+    assert not rows["venue_id"].is_duplicated().any()
+    assert set(rows["venue_id"]) <= set(table()["venue_id"])
+    assert rows["nfl_stadium_id"].str.contains(r"^[A-Z]{3}\d{2}$").all()
+
+
 def test_a_namesake_city_is_corrected():
     """ESPN puts the Civic Center of Anderson, SC in Indiana, and Saint Peter's stadium in Springfield, MO."""
     anderson, saint_peters = venue("3434"), venue("3778")

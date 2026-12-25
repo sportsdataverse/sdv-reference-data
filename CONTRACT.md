@@ -484,6 +484,7 @@ Five stadiums that no schedule names, because ESPN lists their games at another 
 | n_games | Int32 | games played there, over every covered league and season |
 | n_neutral_games | Int32 | of which ESPN marks neutral-site (it does not mark the 2020 bubbles, nor NFL games abroad before 2014) |
 | notes | Utf8 | the curated row's note when `geo_source` is curated, else null |
+| nfl_stadium_id | Utf8 | the code nflverse files the stadium's NFL games under (`stadium_id` in its schedules and play-by-play, `DEN00`), from `curated/espn_venue_nfl_stadiums.csv`; null for a venue nflverse has no code for (Croke Park and Berlin's Olympic Stadium among them). Several venues can share a code: ESPN has two ids for some stadiums, and nflverse files both of Buffalo's under `BUF00`. Six stadiums closed by 2002 (`BOS99`, `CIN99`, `DEN99`, `DET99`, `PIT99`, `SEA98`) are not in the table. nflverse files some games abroad under the home team's own code, so place a game by its ESPN venue, not by its code |
 
 Invariants: `venue_id` unique; every venue with `n_games > 0` has a location, an elevation, a time zone and a
 country; `elevation_m` between -30 and 3,000; `geo_source` one of the five values.
