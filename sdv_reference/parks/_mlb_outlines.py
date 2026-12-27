@@ -112,6 +112,8 @@ def poles(theta: np.ndarray, r: np.ndarray, h: np.ndarray) -> list[tuple[float, 
 
 def solid(theta: np.ndarray, r: np.ndarray, link_ft: float) -> np.ndarray:
     """Which raised returns belong to something at least MIN_RUN_FT long: single-linkage clusters on a link_ft grid."""
+    if not len(r):
+        return np.zeros(0, bool)
     t = np.radians(theta)
     i = np.floor(r * np.sin(t) / link_ft).astype(int)
     j = np.floor(r * np.cos(t) / link_ft).astype(int)

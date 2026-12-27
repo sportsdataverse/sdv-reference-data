@@ -81,7 +81,9 @@ def _tile(s: requests.Session, path: str) -> bytes:
     f = ROOT / "review" / "lidar_tiles" / path.rsplit("/", 1)[-1]
     if not f.exists():
         f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_bytes(_get(s, f"{LAZ}/{path}"))
+        part = f.with_suffix(".part")  # a write cut short must not pass for the tile on the next run
+        part.write_bytes(_get(s, f"{LAZ}/{path}"))
+        part.replace(f)
     return f.read_bytes()
 
 
@@ -236,13 +238,18 @@ def register(p: np.ndarray, level: float, azimuth: float) -> tuple[np.ndarray, f
 
     at = fit(at, None)
     tall = p[p[:, 2] - level > 20]
-    for _ in range(2):  # turn to the poles, refit the plate, look again
+
+    def see_poles() -> list:
         u, w = frame(tall[:, :2], at)
-        found = poles(np.degrees(np.arctan2(u, w)), np.hypot(u, w), tall[:, 2] - level)
+        return poles(np.degrees(np.arctan2(u, w)), np.hypot(u, w), tall[:, 2] - level)
+
+    found = see_poles()
+    for _ in range(2):  # turn to the poles, refit the plate, and measure the poles again from there
         if not any(found):
             break
-        off = np.mean([t - 45 * side for side, f in zip((-1, 1), found, strict=False) if f for t in (f[0],)])
+        off = np.mean([f[0] - 45 * side for side, f in zip((-1, 1), found, strict=True) if f])
         at = fit(at, at[2] + off)
+        found = see_poles()
     return at, infield_score(xy, bright, at, 0.8), found
 
 
