@@ -184,3 +184,19 @@ def test_validate_catches_problems():
 def test_pipeline_names():
     assert "mlb_parks" in builder.available() and "mlb" in builder.available()
     assert builder.module("mlb_parks") is parks
+
+
+def test_early_fences_the_api_backdates():
+    # Kauffman: 375-400-375 through 2003, then back 10 ft; Comerica: left-centre 395 through 2002, then 370
+    assert fences(7, 2003) == (330, None, 375, 400, 375, None, 330)
+    assert fences(7, 2004) == (330, None, 385, 410, 385, None, 330)
+    assert park(COMERICA, 2002)["left_center_ft"] == 395 and park(COMERICA, 2003)["left_center_ft"] == 370
+    # Citizens Bank Park: the left-field alley went from 369 to 374 ft after 2005; right field stayed at 369
+    assert (park(2681, 2005)["left_ft"], park(2681, 2006)["left_ft"]) == (369, 374)
+    assert park(2681, 2026)["right_ft"] == 369
+
+
+def test_directions_and_location_corrected_from_lidar():
+    assert park(3312, 2026)["azimuth_deg"] == 90.2 and park(4705, 2026)["azimuth_deg"] == 158.1
+    r = park(2529, 2025)
+    assert (r["latitude"], r["longitude"]) == (38.5804, -121.5138) and "curated latitude" in r["notes"]

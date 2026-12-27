@@ -9,8 +9,8 @@ raised returns around the outfield, and the infield's laser brightness, on which
 the wall through the raised returns and gives each outline the run of seasons in which mlb_park_dimensions keeps the
 survey season's fences. No published distance is used in the tracing, so the distances are an independent check on it.
 
-Not published: PUBLISH is False until the owner approves the dataset, so build/mlb_parks/ (which stage 30 uploads whole)
-never holds an outline file. See CONTRACT.md, mlb_park_outlines.
+Published on the `mlb_parks` tag beside mlb_park_dimensions (owner, 2026-12-26): parks.mlb.write() writes both. See
+CONTRACT.md, mlb_park_outlines.
 """
 
 from __future__ import annotations
@@ -24,7 +24,6 @@ import polars as pl
 from sdv_reference.parks import mlb
 
 NAME = "mlb_park_outlines"
-PUBLISH = False
 ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "raw" / NAME
 BEARINGS = np.arange(-45, 45.01, 0.5)  # degrees, left-field line to right-field line
@@ -271,7 +270,6 @@ def surveys() -> pl.DataFrame:
         pl.col("center_deg").cast(pl.Float64),
         "bridge",
         "rejected",
-        first_season=pl.col("valid_from").cast(pl.Int32),
         season_shown=pl.col("season").cast(pl.Int32),
     )
     df = pl.read_parquet(RAW / "surveys.parquet").join(listed, on=["venue_id", "survey"], how="inner", validate="1:1")
@@ -320,7 +318,6 @@ def measure() -> pl.DataFrame:
         venue = parks.filter(pl.col("venue_id") == s["venue_id"])
         posted = venue.row(by_predicate=pl.col("season") == s["season"], named=True)
         lo, hi = window(venue, s["season"])
-        lo = max(lo, s["first_season"] or lo)  # a wall move the posted distances miss
         out.append(
             {
                 **s,

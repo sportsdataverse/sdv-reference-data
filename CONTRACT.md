@@ -345,30 +345,33 @@ Coverage is **2001 on**. The API answers every season from 1901, but for 1901-20
 venue: no venue's fieldInfo differs between any two of those seasons (probed 2026-09-27: every season 1985-2026 and
 every fifth season 1901-1980). Yankee Stadium I in 1925 carries its 1988-2008 fences and the Oakland Coliseum in 1970 its
 post-1996 capacity, so those seasons are not fetched. Per-season records begin in 2001 (13 capacities change from
-2000); fence changes appear from 2006. Early fences can still be a configuration MLB recorded later: Comerica Park's 2003
-left-centre move never appears.
+2000); fence changes appear from 2006. An early season can still carry fences MLB recorded
+later.
 
 The API lags or misses some fence moves. `curated/mlb_park_overrides.csv` corrects them, one cited row per venue,
 season range and column (an empty `valid_to` is open-ended), and the build refuses a correction that no longer changes
 anything. Corrected so far: Camden Yards 2022 (recorded from 2023) and a 2017 key shift; Petco Park 2013-14 (recorded
 from 2015); T-Mobile Park 2019- (reverts to the pre-2013 fences); Comerica Park 2023- (412 ft centre field, missing);
-one-season 2022 errors at Rate Field and Progressive Field. Known and not corrected: Rogers Centre's 2023 walls
+one-season 2022 errors at Rate Field and Progressive Field; Kauffman Stadium 2001-03 (the API has the fences
+of 2004), Comerica Park 2001-02 (the fence of 2003) and Citizens Bank Park 2006- (left field, moved back 5 ft). Three
+places are corrected from the lidar behind `mlb_park_outlines`: the direction of Target Field (129 -> 90) and Truist Park
+(145 -> 158), and Sutter Health Park's location. Known and not corrected: Rogers Centre's 2023 walls
 (the API keeps 328-375-400/404-375-328).
 
 Seamheads' ballpark database is not used, even as a cross-check in tests: its licence forbids redistribution.
 
-# Contract: `mlb_park_outlines` (built for review, **not published**)
+# Contract: `mlb_park_outlines` (tag `mlb_parks`)
 
 The shape of each MLB outfield wall in fair territory: one row per park, season window and bearing, every half degree from
 the left-field line to the right-field line (181 rows an outline). Built offline by `sdv_reference/parks/_mlb_outlines.py`
-from `raw/mlb_park_outlines/` and `curated/mlb_park_surveys.csv`; `validate()` there enforces this contract. `PUBLISH` in
-that module is `False`, so the table goes to `review/`, never to `build/mlb_parks/`, whose every file stage 30 uploads.
+from `raw/mlb_park_outlines/` and `curated/mlb_park_surveys.csv`; `validate()` there enforces this contract, and
+`mlb_parks` writes it beside `mlb_park_dimensions`.
 
 | column | type | |
 |---|---|---|
 | league | Utf8 | `mlb` |
 | venue_id | Int64 | MLB Stats API venue id, as in `mlb_park_dimensions` |
-| valid_from, valid_to | Int32 | first and last season the outline holds for: the unbroken run of seasons in which `mlb_park_dimensions` keeps the survey season's seven distances, cut short where a cited wall move is missing from those distances. `valid_to` grows with each new season in `mlb_park_dimensions` |
+| valid_from, valid_to | Int32 | first and last season the outline holds for: the unbroken run of seasons in which `mlb_park_dimensions` keeps the survey season's seven distances. `valid_to` grows with each new season in `mlb_park_dimensions` |
 | bearing_deg | Float64 | degrees from the line through home plate and second base: -45 the left-field line, 45 the right-field line |
 | distance_ft | Float64 | feet from the back tip of home plate to the wall, level. At -45 and 45 it is the foul pole's where the survey shows the pole (`left_pole_ft`, `right_pole_ft`) |
 | x_ft, y_ft | Float64 | the same point: feet to the right of, and along, the line to second base |

@@ -135,7 +135,7 @@ def _apply_overrides(df: pl.DataFrame) -> pl.DataFrame:
     unknown = (
         set(cur["column"])
         - set(DISTANCES.values())
-        - {"capacity", "turf_type", "roof_type"}
+        - {"capacity", "turf_type", "roof_type", "azimuth_deg", "latitude", "longitude"}
     )
     if unknown:
         raise ValueError(f"mlb_park_overrides: unknown columns {sorted(unknown)}")
@@ -221,7 +221,7 @@ def build() -> pl.DataFrame:
 
 
 def write(out_dir: Path) -> list[Path]:
-    """Build, validate and write build/mlb_parks/mlb_park_dimensions.{parquet,csv}."""
+    """Build, validate and write build/mlb_parks/: mlb_park_dimensions and mlb_park_outlines, each .parquet and .csv."""
     df = build()
     problems = validate(df)
     if problems:
@@ -240,11 +240,9 @@ def write(out_dir: Path) -> list[Path]:
         f"({df['season'].min()}-{df['season'].max()}), {df['notes'].is_not_null().sum()} curated",
         flush=True,
     )
-    from sdv_reference.parks import _mlb_outlines
+    from sdv_reference.parks import _mlb_outlines  # it reads this module's table
 
-    if _mlb_outlines.PUBLISH:
-        files += _mlb_outlines.write(out_dir)
-    return files
+    return files + _mlb_outlines.write(out_dir)
 
 
 if __name__ == "__main__":
