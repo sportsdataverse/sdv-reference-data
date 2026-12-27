@@ -8,7 +8,7 @@ export UV_CACHE_DIR="${UV_CACHE_DIR:-/mnt/sdv_repos/.uv-cache}"
 rm -f build/.changed_leagues
 # raw/mlb_park_outlines/ belongs to no league: it is measured by hand and lands with a PR (RUNBOOK.md, Ballpark outlines).
 # Left here uncommitted it would be read as a league with nothing in build/, and stage 30 would stop halfway.
-if [ -n "$(git status --porcelain -- raw/mlb_park_outlines)" ]; then
+if [ -n "$(git status --porcelain --untracked-files=all -- raw/mlb_park_outlines)" ]; then
   echo "raw/mlb_park_outlines/ has uncommitted changes: land them with a PR, then run this again" >&2
   exit 1
 fi

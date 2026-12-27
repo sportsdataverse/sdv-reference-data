@@ -184,3 +184,8 @@ def test_validate_reports_problems():
     assert "outside" in outlines.validate(t.with_columns(distance_ft=pl.lit(120.0)))[0]
     later = t.with_columns(valid_to=pl.lit(2030, pl.Int32))
     assert any("overlapping" in p for p in outlines.validate(later))
+
+
+def test_a_survey_with_nothing_raised_is_left_empty_not_an_error():
+    distance, used = outlines.trace(np.array([]), np.array([]))
+    assert np.isnan(distance).all() and not used.any()

@@ -232,3 +232,12 @@ def test_uncommitted_park_outlines_stop_stage_25_before_anything_is_committed(tm
     assert (root / "raw/mbb/groups.csv").read_text() == "new\n"  # nothing restored, nothing committed
     log = subprocess.run([*git, "log", "--oneline"], capture_output=True, text=True, check=True).stdout
     assert log.count("\n") == 1
+
+
+def test_a_new_park_outlines_file_is_seen_when_git_hides_untracked_files(tmp_path: Path) -> None:
+    root, git = _failing_gate_repo(tmp_path, {"raw/mbb/groups.csv": "old\n"})
+    subprocess.run([*git, "config", "status.showUntrackedFiles", "no"], check=True)
+    (root / "raw/mlb_park_outlines").mkdir()
+    (root / "raw/mlb_park_outlines/surveys.csv").write_text("a\n")
+    proc = _run_commit(tmp_path, root)
+    assert proc.returncode == 1 and "land them with a PR" in proc.stderr, proc.stdout + proc.stderr
