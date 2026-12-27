@@ -17,3 +17,12 @@ venue_id,valid_from,valid_to,column,value,source,notes
 5,2022,2022,center_ft,405,MLB Stats API 2021 and 2023 venue 5 records,Progressive Field 2022: the left-centre to right-centre markers are shifted one key for one season
 5,2022,2022,right_center_ft,375,MLB Stats API 2021 and 2023 venue 5 records,Progressive Field 2022: the left-centre to right-centre markers are shifted one key for one season
 2394,2023,,center_ft,412,https://www.mlb.com/news/tigers-changing-outfield-dimensions-at-comerica-park,Comerica Park centre field moved in to 412 ft for 2023; the API still has 420
+7,2001,2003,left_center_ft,375,https://www.mlb.com/royals/ballpark/kauffman-stadium,Kauffman Stadium's gaps and center stood 10 ft closer from 1995 through 2003; the API has the 2004 distances from 2001
+7,2001,2003,center_ft,400,https://www.mlb.com/royals/ballpark/kauffman-stadium,Kauffman Stadium's gaps and center stood 10 ft closer from 1995 through 2003; the API has the 2004 distances from 2001
+7,2001,2003,right_center_ft,375,https://www.mlb.com/royals/ballpark/kauffman-stadium,Kauffman Stadium's gaps and center stood 10 ft closer from 1995 through 2003; the API has the 2004 distances from 2001
+2394,2001,2002,left_center_ft,395,https://www.mlb.com/reds/news/comerica-park-dimensions-history,Comerica Park's left-center fence moved in before 2003 (395 -> 370 ft); the API has 370 from 2001
+2681,2006,,left_ft,374,https://www.mlb.com/phillies/ballpark/information/facts-figures-fun-features,Citizens Bank Park's left-field wall moved back 5 ft after 2005 (369 -> 374 ft in the power alley); the API keeps 369
+3312,2010,,azimuth_deg,90.2,"USGS 3DEP lidar, raw/mlb_park_outlines/surveys.parquet",Target Field faces east; the API has 129
+4705,2017,,azimuth_deg,158.1,"USGS 3DEP lidar, raw/mlb_park_outlines/surveys.parquet",Truist Park's direction measured from its infield and foul pole; the API has 145
+2529,2003,,latitude,38.5804,"USGS 3DEP lidar, raw/mlb_park_outlines/surveys.parquet","Sutter Health Park: a point on the field; the API's is 140 m from home plate, to the southeast"
+2529,2003,,longitude,-121.5138,"USGS 3DEP lidar, raw/mlb_park_outlines/surveys.parquet","Sutter Health Park: a point on the field; the API's is 140 m from home plate, to the southeast"

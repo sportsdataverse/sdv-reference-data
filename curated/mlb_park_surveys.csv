@@ -1,34 +1,34 @@
-venue_id,survey,source,season,valid_from,latitude,longitude,azimuth,center_deg,bridge,rejected,notes
-1,CA_SoCal_Wildfires_B1_2018,ept:USGS_LPC_CA_SoCal_Wildfires_B1_2018_LAS_2019,,,,,,,,,
-2,MD_PA_SandySupp_2014,ept:USGS_LPC_MD_PA_SandySupp_2014_LAS_2016,,,,,,,,,
-2,MD_4County_2_D24,laz:MD_4County_D24/MD_4County_2_D24/LAZ/USGS_LPC_MD_4County_D24_18suj600490.laz,,,,,,,,,
-3,MA_NE_CMGP_Sandy_Z19_A1_2015,ept:MA_NE_CMGP_Sandy_Z19_A1_2015,,,,,,10,,,the posted 420 ft is the triangle right of straightaway center
-3,MA_CentralEastern_1_2021,ept:MA_CentralEastern_1_2021,,,,,,10,,,the posted 420 ft is the triangle right of straightaway center
-4,IL_4County_Cook_2017,ept:USGS_LPC_IL_4County_Cook_2017_LAS_2019,,,,,,,,,
-5,OH_Statewide_Phase1_1_2019,ept:OH_Statewide_Phase1_1_2019,,,,,,,,,
-7,MO_FEMANRCS_1_2020,ept:MO_FEMANRCS_1_2020,,2004,,,,,-3.5:4,,the gaps and center moved back 10 ft before 2004 (https://www.mlb.com/royals/ballpark/kauffman-stadium); the Stats API has the later distances from 2001; the fence in front of the center-field slope is seen on both sides of straightaway but not across it
-17,IL_4County_Cook_2017,ept:USGS_LPC_IL_4County_Cook_2017_LAS_2019,,,,,,,12.5:17,,something 9 ft deep stood against the right-center wall
-19,CO_SoPlatteRiver_Lot5_2013,ept:USGS_LPC_CO_SoPlatteRiver_Lot5_2013_LAS_2015,,,,,,,,,
-22,CA_LosAngeles_2016,ept:USGS_LPC_CA_LosAngeles_2016_LAS_2018,,,,,,,,,
-22,CA_LosAngeles_1_B23,ept:CA_LosAngeles_1_B23,,,,,,,,,
-31,PA_WesternPA_2_2019,ept:PA_WesternPA_2_2019,,,,,,,,,
-32,WI_SEWRPC_2017,ept:USGS_LPC_WI_SEWRPC_2017_LAS_2019,,,,,,,,,roof partly closed over center field
-680,WA_KingCo_1_2021,ept:WA_KingCo_1_2021,,,,,,,,,
-2392,TX_Coastal_B1_2018,ept:TX_Coastal_B1_2018,,,,,,,,,
-2394,MI_WayneCo_2017,ept:USGS_LPC_MI_WayneCo_2017_LAS_2018,,2003,,,,,,,left-center moved in before 2003 (https://www.mlb.com/reds/news/comerica-park-dimensions-history); the Stats API has the later distances from 2001
-2395,ARRA-CA_GoldenGate_2010,ept:ARRA-CA_GoldenGate_2010,,,,,,,,,
-2395,CA_SanFrancisco_1_B23,ept:CA_SanFrancisco_1_B23,,,,,,,,,
-2529,CA_NoCAL_Wildfires_B5a_2018,ept:USGS_LPC_CA_NoCAL_Wildfires_B5a_2018,2025,,38.5804,-121.5138,,,,,flown in 2019; the Stats API lists the park from 2024 with the same posted distances (and puts it 150 m to the southeast)
-2602,OH_StatewideP3_6_B21,ept:OH_StatewideP3_6_B21,,,,,,,,,
-2602,KY_Western_1_A22,ept:KY_Western_1_A22,,,,,,,,,
-2680,CA_SanDiegoQL2_2014,ept:CA_SanDiegoQL2_2014,,,,,,,,,event seating on the field in left
-2680,CA_SanDiegoCo_2_D24,laz:CA_SanDiegoCo_D24/CA_SanDiegoCo_2_D24/LAZ/USGS_LPC_CA_SanDiegoCo_D24_11SMS485618.laz|CA_SanDiegoCo_D24/CA_SanDiegoCo_2_D24/LAZ/USGS_LPC_CA_SanDiegoCo_D24_11SMS485619.laz,,,,,,,,,
-2681,DE_DelawareValley_HD_2015,ept:USGS_LPC_DE_DelawareValley_HD_2015_LAS_2017,,2006,,,,,,,the left-field wall moved back 5 ft after 2005 (https://en.wikipedia.org/wiki/Citizens_Bank_Park); the Stats API has the later distances from 2004
-2889,MO_StLouis_2012,ept:MO_StLouis_2012,2012,,,,,,,,
-2889,MO_StLouis_2017,ept:USGS_LPC_MO_StLouis_2017_LAS_2018,,,,,,,,,
-3289,NY_NewYorkCity,ept:NY_NewYorkCity,,,,,,,,equipment stood along the left-center wall on the day; the wall behind it is not visible,
-3309,MD_VA_Sandy_NCR_2014,ept:USGS_LPC_MD_VA_Sandy_NCR_2014_LAS_2015,,,,,,,,,
-3312,MN_FullState,ept:MN_FullState,2011,,,,,,,,
-3312,MN_CentralMissRiver_4_B22,ept:MN_CentralMissRiver_4_B22,,,,,90,,,,the Stats API's azimuth of 129 is wrong: the park faces east
-3313,NY_NewYorkCity,ept:NY_NewYorkCity,,,,,,,,,
-4705,GA_Statewide_B2_2018,ept:GA_Statewide_B2_2018,,,,,155,,,,the Stats API's azimuth is 145
+venue_id,survey,source,season,latitude,longitude,azimuth,center_deg,bridge,rejected,notes
+1,CA_SoCal_Wildfires_B1_2018,ept:USGS_LPC_CA_SoCal_Wildfires_B1_2018_LAS_2019,,,,,,,,
+2,MD_PA_SandySupp_2014,ept:USGS_LPC_MD_PA_SandySupp_2014_LAS_2016,,,,,,,,
+2,MD_4County_2_D24,laz:MD_4County_D24/MD_4County_2_D24/LAZ/USGS_LPC_MD_4County_D24_18suj600490.laz,,,,,,,,
+3,MA_NE_CMGP_Sandy_Z19_A1_2015,ept:MA_NE_CMGP_Sandy_Z19_A1_2015,,,,,10,,,the posted 420 ft is the triangle right of straightaway center
+3,MA_CentralEastern_1_2021,ept:MA_CentralEastern_1_2021,,,,,10,,,the posted 420 ft is the triangle right of straightaway center
+4,IL_4County_Cook_2017,ept:USGS_LPC_IL_4County_Cook_2017_LAS_2019,,,,,,,,
+5,OH_Statewide_Phase1_1_2019,ept:OH_Statewide_Phase1_1_2019,,,,,,,,
+7,MO_FEMANRCS_1_2020,ept:MO_FEMANRCS_1_2020,,,,,,-3.5:4,,the fence in front of the center-field slope is seen on both sides of straightaway but not across it
+17,IL_4County_Cook_2017,ept:USGS_LPC_IL_4County_Cook_2017_LAS_2019,,,,,,12.5:17,,something 9 ft deep stood against the right-center wall
+19,CO_SoPlatteRiver_Lot5_2013,ept:USGS_LPC_CO_SoPlatteRiver_Lot5_2013_LAS_2015,,,,,,,,
+22,CA_LosAngeles_2016,ept:USGS_LPC_CA_LosAngeles_2016_LAS_2018,,,,,,,,
+22,CA_LosAngeles_1_B23,ept:CA_LosAngeles_1_B23,,,,,,,,
+31,PA_WesternPA_2_2019,ept:PA_WesternPA_2_2019,,,,,,,,
+32,WI_SEWRPC_2017,ept:USGS_LPC_WI_SEWRPC_2017_LAS_2019,,,,,,,,roof partly closed over center field
+680,WA_KingCo_1_2021,ept:WA_KingCo_1_2021,,,,,,,,
+2392,TX_Coastal_B1_2018,ept:TX_Coastal_B1_2018,,,,,,,,
+2394,MI_WayneCo_2017,ept:USGS_LPC_MI_WayneCo_2017_LAS_2018,,,,,,,,
+2395,ARRA-CA_GoldenGate_2010,ept:ARRA-CA_GoldenGate_2010,,,,,,,,
+2395,CA_SanFrancisco_1_B23,ept:CA_SanFrancisco_1_B23,,,,,,,,
+2529,CA_NoCAL_Wildfires_B5a_2018,ept:USGS_LPC_CA_NoCAL_Wildfires_B5a_2018,2025,,,,,,,flown in 2019; the Stats API lists the park from 2024 with the same posted distances
+2602,OH_StatewideP3_6_B21,ept:OH_StatewideP3_6_B21,,,,,,,,
+2602,KY_Western_1_A22,ept:KY_Western_1_A22,,,,,,,,
+2680,CA_SanDiegoQL2_2014,ept:CA_SanDiegoQL2_2014,,,,,,,,event seating on the field in left
+2680,CA_SanDiegoCo_2_D24,laz:CA_SanDiegoCo_D24/CA_SanDiegoCo_2_D24/LAZ/USGS_LPC_CA_SanDiegoCo_D24_11SMS485618.laz|CA_SanDiegoCo_D24/CA_SanDiegoCo_2_D24/LAZ/USGS_LPC_CA_SanDiegoCo_D24_11SMS485619.laz,,,,,,,,
+2681,DE_DelawareValley_HD_2015,ept:USGS_LPC_DE_DelawareValley_HD_2015_LAS_2017,,,,,,,,
+2889,MO_StLouis_2012,ept:MO_StLouis_2012,2012,,,,,,,
+2889,MO_StLouis_2017,ept:USGS_LPC_MO_StLouis_2017_LAS_2018,,,,,,,,
+3289,NY_NewYorkCity,ept:NY_NewYorkCity,,,,,,,equipment stood along the left-center wall on the day; the wall behind it is not visible,
+3309,MD_VA_Sandy_NCR_2014,ept:USGS_LPC_MD_VA_Sandy_NCR_2014_LAS_2015,,,,,,,,
+3312,MN_FullState,ept:MN_FullState,2011,,,,,,,
+3312,MN_CentralMissRiver_4_B22,ept:MN_CentralMissRiver_4_B22,,,,,,,,
+3313,NY_NewYorkCity,ept:NY_NewYorkCity,,,,,,,,
+4705,GA_Statewide_B2_2018,ept:GA_Statewide_B2_2018,,,,,,,,

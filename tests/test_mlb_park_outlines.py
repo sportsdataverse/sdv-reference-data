@@ -166,11 +166,20 @@ def test_home_plate_and_direction_sit_on_the_infield():
             assert outlines.infield_score(xy, bright, off) < best, (s["venue_id"], s["survey"], off, best)
 
 
-def test_not_published(tmp_path):
-    """Stage 30 uploads every file in build/mlb_parks/: no outline goes there until the dataset is approved."""
-    assert outlines.PUBLISH is False
-    assert {f.name for f in parks.write(tmp_path)} == {"mlb_park_dimensions.parquet", "mlb_park_dimensions.csv"}
+def test_published_beside_the_dimensions(tmp_path):
+    """`mlb_parks` writes both tables, and neither helper module is a league of its own."""
+    assert {f.name for f in parks.write(tmp_path)} == {
+        f"{t}.{x}" for t in ("mlb_park_dimensions", "mlb_park_outlines") for x in ("parquet", "csv")
+    }
     assert not [n for n in builder.available() if "outline" in n or "lidar" in n]
+
+
+def test_directions_agree_with_the_dimensions_table():
+    """The API's azimuths are the true ones cut to whole degrees, except the two corrected from these surveys."""
+    d = table().select("venue_id", "valid_to", "azimuth_deg").unique()
+    d = d.join(parks.build(), left_on=["venue_id", "valid_to"], right_on=["venue_id", "season"], suffix="_table")
+    off = ((d["azimuth_deg"] - d["azimuth_deg_table"] + 180) % 360 - 180).abs()
+    assert d.height == 23 and off.max() < 1.2
 
 
 def test_write(tmp_path):

@@ -86,20 +86,19 @@ of every season in `raw/` is about 11,300 requests.
 
 ## Ballpark outlines
 
-`mlb_park_outlines` (CONTRACT.md) is built for review and **not published**: it is in no stage, and stage 30 can't see it.
+`mlb_park_outlines` (CONTRACT.md) is part of `mlb_parks`: stage 20 builds it and stage 30 uploads it beside
+`mlb_park_dimensions`. Its surveys are measured by hand, in no stage.
 
-- Build and look: `uv run python -m sdv_reference.parks._mlb_outlines` writes `review/mlb_park_outlines/` (git-ignored).
+- Look at it alone: `uv run python -m sdv_reference.parks._mlb_outlines` writes `review/mlb_park_outlines/` (git-ignored).
 - Add or re-measure a survey: add its row to `curated/mlb_park_surveys.csv`, then
   `uv run --group lidar python -m sdv_reference.parks._mlb_lidar <venue_id>` (5-10 s a survey from AWS; a rockyweb tile is
   up to 180 MB and is kept in `review/lidar_tiles/`). Land the changed `raw/mlb_park_outlines/` with a PR, from
   another worktree: stage 25 refuses to run while it is uncommitted. New surveys: https://apps.nationalmap.gov/lidar-explorer/, dataset
   "Lidar Point Cloud (LPC)".
-- The row's columns: `season` when the file has no date or predates the park's MLB seasons; `valid_from` for a cited wall
-  move the posted distances miss; `latitude`, `longitude`, `azimuth` when the Stats API's are wrong; `center_deg` when the
-  posted centre-field distance is read off to one side; `bridge` (`from:to`, degrees) for a stretch to draw straight
+- The row's columns: `season` when the file has no date or predates the park's MLB seasons; `latitude`, `longitude`,
+  `azimuth` when the table's are wrong; `center_deg` when the posted centre-field distance is read off to one side; `bridge` (`from:to`, degrees) for a stretch to draw straight
   across; `rejected`, a reason not to use it.
-- When the owner approves publishing: set `PUBLISH = True` in `_mlb_outlines.py` and add the table to the tag's notes in
-  stage 30. The next stage 30 for `mlb_parks` uploads it beside `mlb_park_dimensions`.
+- A wall move the posted distances miss goes in `curated/mlb_park_overrides.csv`, which also ends the outline's seasons.
 
 ## Cadence
 
