@@ -357,6 +357,62 @@ one-season 2022 errors at Rate Field and Progressive Field. Known and not correc
 
 Seamheads' ballpark database is not used, even as a cross-check in tests: its licence forbids redistribution.
 
+# Contract: `mlb_park_outlines` (built for review, **not published**)
+
+The shape of each MLB outfield wall in fair territory: one row per park, season window and bearing, every half degree from
+the left-field line to the right-field line (181 rows an outline). Built offline by `sdv_reference/parks/_mlb_outlines.py`
+from `raw/mlb_park_outlines/` and `curated/mlb_park_surveys.csv`; `validate()` there enforces this contract. `PUBLISH` in
+that module is `False`, so the table goes to `review/`, never to `build/mlb_parks/`, whose every file stage 30 uploads.
+
+| column | type | |
+|---|---|---|
+| league | Utf8 | `mlb` |
+| venue_id | Int64 | MLB Stats API venue id, as in `mlb_park_dimensions` |
+| valid_from, valid_to | Int32 | first and last season the outline holds for: the unbroken run of seasons in which `mlb_park_dimensions` keeps the survey season's seven distances, cut short where a cited wall move is missing from those distances. `valid_to` grows with each new season in `mlb_park_dimensions` |
+| bearing_deg | Float64 | degrees from the line through home plate and second base: -45 the left-field line, 45 the right-field line |
+| distance_ft | Float64 | feet from the back tip of home plate to the wall, level. At -45 and 45 it is the foul pole's where the survey shows the pole (`left_pole_ft`, `right_pole_ft`) |
+| x_ft, y_ft | Float64 | the same point: feet to the right of, and along, the line to second base |
+| returns | Int32 | laser returns on the wall within a degree of the bearing; 0 where the wall is drawn straight across a gap |
+| survey, surveyed_on | Utf8, Date | the USGS survey, and the day it was flown (null for older files that carry no date) |
+| left_pole_ft, right_pole_ft | Float64 | feet from home plate to each foul pole, null where the survey does not show it |
+| home_latitude, home_longitude | Float64 | home plate, from the same survey (NAD83, within about 3 ft) |
+| azimuth_deg | Float64 | degrees clockwise from north of the line from home plate to second base |
+
+Invariants: no nulls outside `surveyed_on` and the pole columns; every outline has all 181 bearings; distances within
+250-500 ft; a venue's season windows don't overlap.
+
+**Source.** USGS 3DEP airborne lidar, a US government work in the public domain: no licence passes on to the table, and a
+credit to the U.S. Geological Survey is a courtesy. Other sources were left out on their terms: MLB's own stadium drawings
+and Statcast wall pages are MLB's property, open redrawings of them carry the same question, OpenStreetMap's licence
+(ODbL) would bind the table, and Seamheads forbids redistribution.
+
+**Method.** Dirt and grass reflect the laser differently, so the infield's regulation shapes place home plate, and the
+foul poles, where they show, turn the park onto its foul lines. The wall is the nearest raised object at least 24 ft long
+at each bearing. Posted distances are never used to trace or to place the park, so they check the result:
+
+- a survey is used only if both lines and centre field land within 6 ft of the posted distances (26 of 33 do);
+- in those 26, the 38 foul poles seen stand a median of 2.0 ft from the posted line distance (28 within 3 ft); where no
+  pole shows, the 14 line readings come from the wall itself and miss by a median of 1.0 ft (largest 5.6);
+- the wall straightaway misses the posted centre-field distance by a median of 0.9 ft (largest 3.9), leaving out Fenway,
+  whose posted 420 is in its triangle, 11 degrees toward right, and measures 419;
+- three parks have two surveys that pass, each with its own fitted frame: the walls differ by medians of 0.8, 1.0 and
+  2.5 ft.
+
+The distances would not catch a park turned a few degrees while its poles stayed put; the direction rests on the infield
+fit and the poles. A pole stands on or just behind the wall, so an end read off a pole runs about 2 ft long. Read an
+outline as good to about 3 ft, not as a survey of the padding. It has no wall heights, and it stops at the lines: foul
+ground is not measured.
+
+**Coverage.** 23 outlines of 21 parks. Missing:
+
+- Chase Field and Tropicana Field (roof shut when flown), American Family Field (roof over centre field);
+- Rogers Centre (outside the US), Globe Life Field (flown while it was being built) and loanDepot park (its 2023 survey is
+  not read yet);
+- Petco Park (temporary structures on the field in both surveys), Busch Stadium (objects hide the left-field corner in one
+  survey, the other is too sparse), Citi Field (objects along the wall in 2014, and the fences have moved since);
+- seasons outside a window: Camden Yards from 2025, Comerica Park from 2023, Kauffman Stadium from 2026, and any season
+  before the ones listed.
+
 # Contract: the NCAA <-> ESPN basketball crosswalk (tags `mbb_crosswalk`, `wbb_crosswalk`)
 
 Keyed on the **NCAA school** (`ncaa_org_id`, stats.ncaa.org's org id). ESPN college team ids are school-level too (one

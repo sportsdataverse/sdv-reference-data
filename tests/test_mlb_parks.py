@@ -43,7 +43,8 @@ def test_contract():
     # per-season records start in 2001; every season since has the 30 regular-season parks and more
     assert t["season"].min() == parks.FIRST_SEASON == 2001
     per = dict(t.group_by("season").agg(pl.len()).iter_rows())
-    assert set(per) == set(range(2001, 2027)) and min(per.values()) >= 30
+    last = t["season"].max()  # the weekly refresh adds the next season in January
+    assert last >= 2026 and set(per) == set(range(2001, last + 1)) and min(per.values()) >= 30
     assert not t.filter(
         pl.col("venue_name").is_in(["TBD", "AL Stadium", "NL Stadium"])
     ).height

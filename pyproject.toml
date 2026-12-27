@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Season-by-season conference, division and affiliation reference data for SportsDataverse leagues"
 requires-python = ">=3.11"
 dependencies = [
+    "numpy>=2",
     "polars>=2.0,<3",
     "requests>=2.31",
     "timezonefinder>=9.0.0",
@@ -11,6 +12,8 @@ dependencies = [
 
 [dependency-groups]
 dev = ["pytest>=8"]
+# only for sdv_reference/parks/_mlb_lidar.py, which re-measures the ballparks from USGS surveys
+lidar = ["laspy[lazrs]>=2.5", "pyproj>=3.6", "scipy>=1.13"]
 
 [tool.uv]
 package = false
