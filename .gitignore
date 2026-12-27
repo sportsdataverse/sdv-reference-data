@@ -6,3 +6,5 @@ __pycache__/
 build/
 # scheduled-run logs (RUNBOOK.md, Cadence)
 logs/
+# datasets built for review and not published (nothing here may reach build/, which stage 30 uploads), and lidar tiles
+review/

@@ -6,6 +6,12 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 export UV_CACHE_DIR="${UV_CACHE_DIR:-/mnt/sdv_repos/.uv-cache}"
 rm -f build/.changed_leagues
+# raw/mlb_park_outlines/ belongs to no league: it is measured by hand and lands with a PR (RUNBOOK.md, Ballpark outlines).
+# Left here uncommitted it would be read as a league with nothing in build/, and stage 30 would stop halfway.
+if [ -n "$(git status --porcelain -- raw/mlb_park_outlines)" ]; then
+  echo "raw/mlb_park_outlines/ has uncommitted changes: land them with a PR, then run this again" >&2
+  exit 1
+fi
 # raw/{league}/... -> league; raw/{team,player}_aliases/{league}/... -> league too (both tables are in {league}_groups);
 # raw/team_aliases/{source}/ (a hand-captured team directory, sdv_reference/team_directories.py) -> the leagues it feeds
 changed=$(git status --porcelain --untracked-files=all -- raw/ | awk '{print $2}' | awk -F/ '{print ($2 ~ /^(team|player)_aliases$/ ? $3 : $2)}' \

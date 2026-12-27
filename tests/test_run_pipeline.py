@@ -220,3 +220,15 @@ def test_failed_test_gate_restores_raw_when_the_fetch_deleted_a_file(tmp_path: P
     assert "raw/ restored to HEAD" in proc.stderr, proc.stderr
     assert (root / "raw/mbb/zz_gone.csv").read_text() == "gone\n"
     assert subprocess.run([*git, "status", "--porcelain"], capture_output=True, text=True, check=True).stdout == ""
+
+
+def test_uncommitted_park_outlines_stop_stage_25_before_anything_is_committed(tmp_path: Path) -> None:
+    """raw/mlb_park_outlines/ is no league: committed by stage 25 it would stop stage 30 at a missing build/ directory."""
+    root, git = _failing_gate_repo(tmp_path, {"raw/mbb/groups.csv": "old\n", "raw/mlb_park_outlines/surveys.csv": "a\n"})
+    (root / "raw/mbb/groups.csv").write_text("new\n")
+    (root / "raw/mlb_park_outlines/surveys.csv").write_text("b\n")
+    proc = _run_commit(tmp_path, root)
+    assert proc.returncode == 1 and "land them with a PR" in proc.stderr, proc.stdout + proc.stderr
+    assert (root / "raw/mbb/groups.csv").read_text() == "new\n"  # nothing restored, nothing committed
+    log = subprocess.run([*git, "log", "--oneline"], capture_output=True, text=True, check=True).stdout
+    assert log.count("\n") == 1

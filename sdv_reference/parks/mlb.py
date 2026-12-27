@@ -240,6 +240,10 @@ def write(out_dir: Path) -> list[Path]:
         f"({df['season'].min()}-{df['season'].max()}), {df['notes'].is_not_null().sum()} curated",
         flush=True,
     )
+    from sdv_reference.parks import _mlb_outlines
+
+    if _mlb_outlines.PUBLISH:
+        files += _mlb_outlines.write(out_dir)
     return files
 
 
