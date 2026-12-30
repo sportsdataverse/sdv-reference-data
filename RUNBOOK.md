@@ -115,8 +115,8 @@ of every season in `raw/` is about 11,300 requests.
   - WNBA: spring
   - NCAA baseball/softball: when baseballr-data / softballR-data refresh their files
   - MBB/WBB crosswalks: a new season needs its stats.ncaa.org team list in sdv-py's `ncaa_teamids_{league}.csv` and its
-    schedule pages in ncaa-{league}-hoops-raw (the org ids); stage 10 snapshots both from the local checkouts, without
-    a request to stats.ncaa.org. A new ESPN school goes into `curated/ncaa_espn_teams.csv` by hand
+    schedule (or season stats) pages in ncaa-{league}-hoops-raw (the org ids); stage 10 snapshots both from the local
+    checkouts, without a request to stats.ncaa.org. A new ESPN school goes into `curated/ncaa_espn_teams.csv` by hand
   - Team aliases (`raw/team_aliases/{league}/`, run by stage 10 after each league's own fetch): the seasons
     of each published team crosswalk (`{nba,wnba,mbb,wbb,cfb}_crosswalk`; every season the release lists, downloaded
     again only when its digest changes: [Refresh window](#refresh-window)) and

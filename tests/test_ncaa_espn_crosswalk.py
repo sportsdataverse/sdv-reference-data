@@ -1,5 +1,6 @@
 """NCAA <-> ESPN basketball crosswalk: offline, from raw/{mbb,wbb}_crosswalk + curated/ + the groups build."""
 
+import gzip
 from functools import cache
 from pathlib import Path
 
@@ -10,6 +11,14 @@ from sdv_reference.crosswalks import _ncaa_espn as xw
 
 RAW = Path(__file__).resolve().parents[1] / "raw"
 ALIASES = Path(__file__).resolve().parents[1] / "curated" / "ncaa_espn_aliases.csv"
+
+#: stats.ncaa.org team id -> ESPN team id of the 17 team seasons sportsdataverse-py #2148 added to the team lists
+ADDED = {
+    "mbb": {"51135": "2113", "28293": "2113", "51406": "2736", "450905": "2453", "486750": "2453",
+            "451095": "2856", "487001": "2856", "487079": "2771"},
+    "wbb": {"560675": "2130", "591715": "2130", "610273": "2130", "561268": "2837", "591978": "2837",
+            "610014": "2837", "592223": "2385", "610636": "2385", "611189": "2441"},
+}  # fmt: skip
 
 
 @cache
@@ -24,12 +33,16 @@ def test_contract(league):
 
 @pytest.mark.parametrize("league", xw.LEAGUES)
 def test_matches_the_sdv_py_build_it_replaced(league):
-    """Row for row, the sdv-py build's output (raw/{league}/ncaa_espn_team_crosswalk.csv.gz) is reproduced."""
+    """Row for row, the sdv-py build's output (raw/{league}/ncaa_espn_team_crosswalk.csv.gz) is reproduced. Team
+    seasons that joined the NCAA team list since then are the only extra rows in those seasons."""
     old = pl.read_csv(
         RAW / league / "ncaa_espn_team_crosswalk.csv.gz", infer_schema=False
     )
     new = built()[0][league].select(old.columns).with_columns(pl.all().cast(pl.Utf8))
     new = new.filter(pl.col("season").is_in(old["season"].unique().to_list()))
+    added = new.join(old, on=["season", "ncaa_team_id"], how="anti")
+    assert sorted(added.select("ncaa_team_id", "espn_team_id").rows()) == sorted(ADDED[league].items())
+    new = new.join(added, on=["season", "ncaa_team_id"], how="anti")
     assert new.sort("season", "ncaa_team_id").equals(old.sort("season", "ncaa_team_id"))
 
 
@@ -46,6 +59,22 @@ def test_one_espn_id_per_school():
         .height
         == 0
     )
+
+
+def test_org_id_falls_back_to_the_season_stats_page(tmp_path):
+    """A team listed after its season's schedule crawl has no schedule page; an empty saved file counts as none."""
+    html = (Path(__file__).parent / "fixtures/ncaa_org_pages/611189_season_to_date_stats.html").read_bytes()
+    assert xw._org_id(tmp_path, "wbb", "2025-26", "611189") is None
+    page = tmp_path / "wbb/pages/stats.ncaa.org/teams/611189/season_to_date_stats.html.gz"
+    page.parent.mkdir(parents=True)
+    page.write_bytes(b"")
+    assert xw._org_id(tmp_path, "wbb", "2025-26", "611189") is None
+    page.write_bytes(gzip.compress(html))
+    assert xw._org_id(tmp_path, "wbb", "2025-26", "611189") == "470"
+    schedule = tmp_path / "wbb/schedules/html/2026/611189.html"
+    schedule.parent.mkdir(parents=True)
+    schedule.write_bytes(html.replace(b"/WBB/470", b"/WBB/471"))
+    assert xw._org_id(tmp_path, "wbb", "2025-26", "611189") == "471"
 
 
 def test_org_fix_applied():

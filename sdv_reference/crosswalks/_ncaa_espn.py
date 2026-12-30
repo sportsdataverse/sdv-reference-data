@@ -9,7 +9,7 @@ Inputs:
 - raw/{league}_crosswalk/ncaa_teamids.csv.gz: stats.ncaa.org's per-season team list (Team, Conference, ID, Season),
   snapshotted from sdv-py's bundled ncaa_teamids_{league}.csv (the bigballR teamids port);
 - raw/{league}_crosswalk/ncaa_org_ids.csv.gz: (season, ncaa_team_id, org_id), read from the "Team History" link of
-  each team's committed schedule page in ncaa-{league}-hoops-raw (no stats.ncaa.org requests);
+  each team's committed schedule (or season stats) page in ncaa-{league}-hoops-raw (no stats.ncaa.org requests);
 - curated/ncaa_espn_teams.csv: the ESPN school pool (ids are school-level, shared by both leagues);
 - curated/ncaa_espn_hoopr_dict.csv, curated/ncaa_espn_aliases.csv: hoopR's name dictionary and the hand-verified
   aliases; curated/ncaa_bb_org_id_fixes.csv: verified corrections to the org id of a season's team id;
@@ -83,6 +83,21 @@ def _git(repo: Path, *args: str) -> str:
 # ---------------------------------------------------------------- fetch (local checkouts; no network)
 
 
+def _org_id(hoops: Path, league: str, season: str, team_id: str) -> str | None:
+    """The school's org id from the "Team History" link of a team's committed page: its schedule, else its season
+    stats, the one page every team has when it joined the team list after its schedule crawl."""
+    end = int(season[:4]) + 1  # "2009-10" -> 2010, the hoops-raw directory key
+    schedule = hoops / league / "schedules" / "html" / str(end) / f"{team_id}.html"
+    stats = hoops / league / "pages" / "stats.ncaa.org" / "teams" / team_id / "season_to_date_stats.html.gz"
+    for page in (schedule, stats):
+        if page.exists():
+            data = page.read_bytes()
+            text = (gzip.decompress(data) if page.suffix == ".gz" and data else data).decode(errors="ignore")
+            if m := _ORG.search(text):
+                return m.group(1)
+    return None
+
+
 def fetch_league(league: str) -> None:
     """Snapshot the NCAA team list and its org ids into raw/{league}_crosswalk/. A file whose data is unchanged
     keeps its provenance line, so an unchanged snapshot rewrites nothing (git log dates the snapshot)."""
@@ -113,15 +128,14 @@ def fetch_league(league: str) -> None:
     hoops = Path(os.environ.get(f"SDV_NCAA_{league.upper()}_HOOPS_RAW", HOOPS_RAW.format(league=league)))
     rows, missing = [], 0
     for season, team_id in teams.select("Season", "ID").iter_rows():
-        end = int(season[:4]) + 1  # "2009-10" -> 2010, the hoops-raw directory key
-        page = hoops / league / "schedules" / "html" / str(end) / f"{team_id}.html"
-        m = _ORG.search(page.read_text(errors="ignore")) if page.exists() else None
-        missing += m is None
-        rows.append({"season": season, "ncaa_team_id": team_id, "org_id": m.group(1) if m else None})
+        org = _org_id(hoops, league, season, team_id)
+        missing += org is None
+        rows.append({"season": season, "ncaa_team_id": team_id, "org_id": org})
     orgs = pl.DataFrame(rows, schema={"season": pl.Utf8, "ncaa_team_id": pl.Utf8, "org_id": pl.Utf8})
     html = f"{league}/schedules/html"
-    snapshot("ncaa_org_ids.csv.gz", orgs, lambda: f"{hoops.name} {_git(hoops, 'log', '-1', '--format=%H', '--', html).strip()}"
-             f":{html}/<end season>/<team id>.html Team History link")  # fmt: skip
+    pages = f"{league}/pages/stats.ncaa.org/teams"
+    snapshot("ncaa_org_ids.csv.gz", orgs, lambda: f"{hoops.name} {_git(hoops, 'log', '-1', '--format=%H', '--', html, pages).strip()}"
+             f":{html}/<end season>/<team id>.html (else {pages}/<team id>/season_to_date_stats.html.gz) Team History link")  # fmt: skip
     prov_path.write_text(json.dumps(prov, indent=1, sort_keys=True) + "\n")
     print(f"{league}_crosswalk: {teams.height} team-seasons, {missing} without an org id", flush=True)
 

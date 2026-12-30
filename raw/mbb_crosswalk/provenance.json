@@ -1,4 +1,4 @@
 {
- "ncaa_org_ids.csv.gz": "ncaa-mbb-hoops-raw 7fa294de88dcbcf1fa162f49e043d0180a1398c1:mbb/schedules/html/<end season>/<team id>.html Team History link",
- "ncaa_teamids.csv.gz": "sportsdataverse-py origin/main cf5d6cfd1fac219634cd53af7e19e5c9814d197e:sportsdataverse/mbb/data/ncaa_teamids_mbb.csv"
+ "ncaa_org_ids.csv.gz": "ncaa-mbb-hoops-raw 3843aa9989e4a62225efd0c47e83fb3be14a9303:mbb/schedules/html/<end season>/<team id>.html (else mbb/pages/stats.ncaa.org/teams/<team id>/season_to_date_stats.html.gz) Team History link",
+ "ncaa_teamids.csv.gz": "sportsdataverse-py origin/main dd0f4e36dce107c028784ea62318d8fb907519f1:sportsdataverse/mbb/data/ncaa_teamids_mbb.csv"
 }
