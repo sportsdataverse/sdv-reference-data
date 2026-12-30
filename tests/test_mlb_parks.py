@@ -196,6 +196,14 @@ def test_early_fences_the_api_backdates():
     assert park(2681, 2026)["right_ft"] == 369
 
 
+def test_rogers_centre_after_the_2023_renovation():
+    # The club's "left center" and "right center" markers moved in; the lines and center field did not. The API kept 375 and 375, and has
+    # had 404 for center since 2011
+    assert fences(14, 2010) == fences(14, 2022) == (328, None, 375, 400, 375, None, 328)
+    assert fences(14, 2023) == fences(14, 2026) == (328, None, 368, 400, 359, None, 328)
+    assert "383 -> 381" in park(14, 2023)["notes"] and "383 -> 381" not in park(14, 2022)["notes"]
+
+
 def test_directions_and_location_corrected_from_lidar():
     assert park(3312, 2026)["azimuth_deg"] == 90.2 and park(4705, 2026)["azimuth_deg"] == 158.1
     r = park(2529, 2025)
