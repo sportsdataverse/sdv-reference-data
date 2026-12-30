@@ -355,8 +355,10 @@ from 2015); T-Mobile Park 2019- (reverts to the pre-2013 fences); Comerica Park 
 one-season 2022 errors at Rate Field and Progressive Field; Kauffman Stadium 2001-03 (the API has the fences
 of 2004), Comerica Park 2001-02 (the fence of 2003) and Citizens Bank Park 2006- (left field, moved back 5 ft). Three
 places are corrected from the lidar behind `mlb_park_outlines`: the direction of Target Field (129 -> 90) and Truist Park
-(145 -> 158), and Sutter Health Park's location. Known and not corrected: Rogers Centre's 2023 walls
-(the API keeps 328-375-400/404-375-328).
+(145 -> 158), and Sutter Health Park's location. Rogers Centre
+has the club's 2023 distances: 368 ft at its "left center" marker and 359 at "right center" (the API keeps 375 and 375).
+Its deeper power alleys, 381 and 372, have no column and are in `notes`; center field is 400 throughout (the API has 404
+from 2011).
 
 Seamheads' ballpark database is not used, even as a cross-check in tests: its licence forbids redistribution.
 
@@ -409,7 +411,8 @@ ground is not measured.
 **Coverage.** 23 outlines of 21 parks. Missing:
 
 - Chase Field and Tropicana Field (roof shut when flown), American Family Field (roof over centre field);
-- Rogers Centre (outside the US), Globe Life Field (flown while it was being built) and loanDepot park (its 2023 survey is
+- Rogers Centre (outside the US; the roof is shut in Toronto's open 2023 lidar and in the city's 2018 and 2023 to 2025 aerial
+  photos), Globe Life Field (flown while it was being built) and loanDepot park (its 2023 survey is
   not read yet);
 - Petco Park (temporary structures on the field in both surveys), Busch Stadium (objects hide the left-field corner in one
   survey, the other is too sparse), Citi Field (objects along the wall in 2014, and the fences have moved since);
