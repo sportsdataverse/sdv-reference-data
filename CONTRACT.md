@@ -405,17 +405,19 @@ at each bearing. Posted distances are never used to trace or to place the park, 
 
 The distances would not catch a park turned a few degrees while its poles stayed put; the direction rests on the infield
 fit and the poles. A pole stands on or just behind the wall, so an end read off a pole runs about 2 ft long. Read an
-outline as good to about 3 ft, not as a survey of the padding. It has no wall heights, and it stops at the lines: foul
-ground is not measured.
+outline as good to about 3 ft, not as a survey of the padding. It has no wall heights: they were tried and missed the rule
+set for them (RUNBOOK.md, "Wall heights"). It stops at the lines: foul ground is not measured.
 
 **Coverage.** 23 outlines of 21 parks. Missing:
 
-- Chase Field and Tropicana Field (roof shut when flown), American Family Field (roof over centre field);
+- Chase Field (2020), loanDepot park (2024) and Tropicana Field: roof shut when flown. American Family Field: roof over
+  centre field;
 - Rogers Centre (outside the US; the roof is shut in Toronto's open 2023 lidar and in the city's 2018 and 2023 to 2025 aerial
-  photos), Globe Life Field (flown while it was being built) and loanDepot park (its 2023 survey is
-  not read yet);
+  photos) and Globe Life Field (flown while it was being built);
 - Petco Park (temporary structures on the field in both surveys), Busch Stadium (objects hide the left-field corner in one
   survey, the other is too sparse), Citi Field (objects along the wall in 2014, and the fences have moved since);
+- none of these had a newer survey in the USGS catalogue on 2026-12-31 but Tropicana Field: `FL_HillsboroughPinellas_B24`,
+  flown in January 2025, after the storm of October 2024 took the roof off (two tiles, 0.9 and 1.4 GB, not read yet);
 - seasons outside a window: Camden Yards from 2025, Comerica Park from 2023, Kauffman Stadium from 2026, and any season
   before the ones listed.
 
