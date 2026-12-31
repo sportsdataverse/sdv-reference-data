@@ -103,3 +103,21 @@ def test_alias_table_is_unambiguous_and_justified():
     )
     assert alias["espn_team_id"].null_count() == 0
     assert alias["note"].null_count() == 0, "every alias needs a written justification"
+
+
+def test_a_team_season_with_no_saved_page_takes_its_schools_org_id():
+    """The 17 team-seasons sdv-py's list gained in December 2026 have no saved schedule page: the weekly refresh of
+    2026-12-28 stopped on them. A name that two orgs hold, or no org, stays null for `build` to refuse."""
+    cols = {"sport": pl.Utf8, "season": pl.Utf8, "ncaa_team_id": pl.Int64, "ncaa_team": pl.Utf8, "ncaa_org_id": pl.Int64}
+    rows = [
+        ("mbb", "2009-10", 51135, "Centenary (LA)", None),
+        ("wbb", "2009-10", 52194, "Centenary (LA)", 125),
+        ("wbb", "2010-11", 55579, "Centenary (LA)", 125),
+        ("mbb", "2019-20", 487652, "Mount St. Mary's", 1468),
+        ("mbb", "2018-19", 450633, "Mount St. Mary's", 450),
+        ("wbb", "2026-27", 1, "Mount St. Mary's", None),
+        ("mbb", "2026-27", 2, "Nowhere St.", None),
+    ]
+    got = xw._fill_org_ids(pl.DataFrame(rows, schema=cols, orient="row"))
+    assert got.columns == list(cols) and got["ncaa_team_id"].to_list() == [r[2] for r in rows]
+    assert got["ncaa_org_id"].to_list() == [125, 125, 125, 1468, 450, None, None]
