@@ -9,7 +9,8 @@ Inputs:
 - raw/{league}_crosswalk/ncaa_teamids.csv.gz: stats.ncaa.org's per-season team list (Team, Conference, ID, Season),
   snapshotted from sdv-py's bundled ncaa_teamids_{league}.csv (the bigballR teamids port);
 - raw/{league}_crosswalk/ncaa_org_ids.csv.gz: (season, ncaa_team_id, org_id), read from the "Team History" link of
-  each team's committed schedule page in ncaa-{league}-hoops-raw (no stats.ncaa.org requests);
+  each team's committed schedule page in ncaa-{league}-hoops-raw (no stats.ncaa.org requests); a team-season with no
+  saved page takes its school's org id from the other seasons (`_fill_org_ids`);
 - curated/ncaa_espn_teams.csv: the ESPN school pool (ids are school-level, shared by both leagues);
 - curated/ncaa_espn_hoopr_dict.csv, curated/ncaa_espn_aliases.csv: hoopR's name dictionary and the hand-verified
   aliases; curated/ncaa_bb_org_id_fixes.csv: verified corrections to the org id of a season's team id;
@@ -230,6 +231,26 @@ def _name_matches(league: str, resolve) -> pl.DataFrame:
     )  # fmt: skip
 
 
+def _fill_org_ids(matches: pl.DataFrame) -> pl.DataFrame:
+    """Give a team-season with no org id the one its school has in every other team-season, both leagues together.
+
+    A season's org id is read off its saved stats.ncaa.org schedule page, so a team added to the NCAA list after the
+    pages were saved has none. Only a name that belongs to exactly one org fills; the rest stay null and `build`
+    refuses them (add those to curated/ncaa_bb_org_id_fixes.csv)."""
+    one_org = (
+        matches.drop_nulls("ncaa_org_id")
+        .group_by("ncaa_team")
+        .agg(pl.col("ncaa_org_id").unique().alias("_orgs"))
+        .filter(pl.col("_orgs").list.len() == 1)
+        .select("ncaa_team", pl.col("_orgs").list.first().alias("_org"))
+    )
+    return (
+        matches.join(one_org, on="ncaa_team", how="left", maintain_order="left")
+        .with_columns(pl.coalesce("ncaa_org_id", "_org").alias("ncaa_org_id"))
+        .drop("_org")
+    )
+
+
 def _school_key(matches: pl.DataFrame) -> pl.DataFrame:
     """Each org's one ESPN id, from its name-resolved rows across seasons and both leagues. An org that resolves
     to two ESPN ids, or an ESPN id claimed by two orgs, is a matching error and fails the build."""
@@ -326,7 +347,7 @@ def build() -> tuple[dict[str, pl.DataFrame], pl.DataFrame, pl.DataFrame]:
     """(per-league season crosswalk, the school key table, the per-sport season presence table)."""
     espn = _csv(CURATED / "ncaa_espn_teams.csv")
     resolve = _resolver(espn)
-    matches = pl.concat([_name_matches(lg, resolve) for lg in LEAGUES])
+    matches = _fill_org_ids(pl.concat([_name_matches(lg, resolve) for lg in LEAGUES]))
     assert matches["ncaa_org_id"].null_count() == 0, (
         matches.filter(pl.col("ncaa_org_id").is_null()).head().to_dicts()
     )

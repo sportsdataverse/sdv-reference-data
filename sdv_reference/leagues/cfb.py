@@ -872,7 +872,10 @@ def build() -> dict[str, pl.DataFrame]:
     return {
         "groups": conform("groups", groups.with_columns(lg)),
         "group_seasons": conform("group_seasons", gs.with_columns(lg)),
-        "group_aliases": conform("group_aliases", aliases.with_columns(lg)),
+        # a full sort: rows that tied on the old order swapped places between builds, so every refresh re-uploaded it
+        "group_aliases": conform("group_aliases", aliases.with_columns(lg)).sort(
+            "group_id", "source", "source_id", "name_kind", "valid_from", "valid_to", "value"
+        ),
         "team_group_seasons": conform("team_group_seasons", tgs),
     }
 
