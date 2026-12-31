@@ -100,6 +100,57 @@ of every season in `raw/` is about 11,300 requests.
   across; `rejected`, a reason not to use it.
 - A wall move the posted distances miss goes in `curated/mlb_park_overrides.csv`, which also ends the outline's seasons.
 
+## Wall heights: tried, not kept
+
+The outline surveys also show the tops of the walls, so `sdv_reference/parks/_mlb_walls.py` measures the wall's height every
+half degree. The rule for keeping the heights was committed before any park but the two pilots (Fenway Park and Dodger
+Stadium) was measured: across the stretches of wall whose height the club or the league states on mlb.com, the median
+miss is at most 1 ft and at least 90% are within 1.5 ft. **The result (2026-12-31) fails it**: over 34 stretches of 15 parks
+(three of the parks in two surveys) the median miss is 0.4 ft, but only 26 (76%) are within 1.5 ft. No heights are kept,
+for any park, and no table has them.
+
+| park | survey | directions with a height | measured minus stated, ft | park's own test |
+|---|---|---|---|---|
+| Fenway Park (pilot) | 2013 | 66% | +0.6, -0.1, -0.6, -0.4 | too few directions |
+| Dodger Stadium (pilot) | 2023 | 98% | +0.2 | passes |
+| Angel Stadium | 2018 | 82% | -0.4, -1.3 | passes |
+| Camden Yards | 2014 | 96% | -0.3 | passes |
+| Camden Yards | 2024 | 93% | -0.5 | passes |
+| Progressive Field | 2019 | 94% | **+2.2**, -0.1, -0.1 | fails |
+| Kauffman Stadium | 2020 | 64% | -0.4 | too few directions |
+| Wrigley Field | 2017 | 85% | **-3.2**, +0.3, **-3.0** | fails |
+| Coors Field | 2013 | 88% | 0.0 | passes |
+| PNC Park | 2020 | 82% | -1.0, -0.1, -0.3 | passes |
+| T-Mobile Park | 2021 | 79% | -0.2 | passes |
+| Minute Maid Park | 2018 | 44% | **-2.3** | fails |
+| Comerica Park | 2017 | 90% | **+5.0**, -0.1 | fails |
+| Oracle Park | 2010 | 59% | -1.4, **-1.6** | fails |
+| Oracle Park | 2023 | 91% | -0.9, -1.2 | passes |
+| Great American Ball Park | 2022, Ohio | 87% | -0.5, -0.2, -0.2 | passes |
+| Great American Ball Park | 2022, Kentucky | 86% | -0.4, -0.2, -0.2 | passes |
+| Citizens Bank Park | 2015 | 97% | **-1.7**, +0.1, **-2.2** | fails |
+| Target Field | 2022 | 46% | +1.2 | too few directions |
+| Yankee Stadium | 2014 | 82% | 0.0 | passes |
+
+Misses run from left field to right. The stated heights, their pages and the bearings each covers are in
+`tests/test_mlb_park_walls.py`; they are a check, never an input. Guaranteed Rate Field, Truist Park, Nationals Park and
+Sutter Health Park were measured but have no stated height to check.
+
+What the numbers do and don't say:
+
+- The laser repeats itself: two surveys of one unchanged park differ by a median of 0.2 ft (Dodger Stadium) and 0.1 ft
+  (Great American Ball Park), and Camden Yards' left field reads 6.8 ft before its 2022 rebuild and 12.5 after.
+- So some misses may lie in the check, not the laser. Comerica's page gives 8.5 ft for center and 13 ft for right-center,
+  and the survey reads 13.4 through dead center; a railing or a mesh top could explain others. None of that was verified, and it
+  is hindsight: the bearings were set beforehand and stay. No one correction would rescue the result, which needs 31 of 34.
+- A height is of the structure, not the home-run line, which can be painted lower (Angel Stadium's right field: 8 ft on
+  an 18 ft wall). At Target Field the trace also reads 41 ft, which may be the stands overhanging the wall.
+- A height holds for the survey's date only: Coors Field raised two walls in 2016 without changing a posted distance.
+
+To try again: fix a new rule and better checks first (each stated height with the bearings it covers), then
+`uv run --group lidar python -m sdv_reference.parks._mlb_lidar --walls` (about 10 minutes from AWS, plus one 53 MB
+rockyweb tile) and `uv run pytest tests/test_mlb_park_walls.py`, whose last test then runs.
+
 ## Cadence
 
 - **Stage 10, weekly, all leagues.** With the window, an off-season run costs ~15 minutes, and its diff is empty

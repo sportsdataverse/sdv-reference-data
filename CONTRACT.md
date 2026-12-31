@@ -405,8 +405,8 @@ at each bearing. Posted distances are never used to trace or to place the park, 
 
 The distances would not catch a park turned a few degrees while its poles stayed put; the direction rests on the infield
 fit and the poles. A pole stands on or just behind the wall, so an end read off a pole runs about 2 ft long. Read an
-outline as good to about 3 ft, not as a survey of the padding. It has no wall heights, and it stops at the lines: foul
-ground is not measured.
+outline as good to about 3 ft, not as a survey of the padding. It has no wall heights: they were tried and missed the rule
+set for them (RUNBOOK.md, "Wall heights"). It stops at the lines: foul ground is not measured.
 
 **Coverage.** 23 outlines of 21 parks. Missing:
 

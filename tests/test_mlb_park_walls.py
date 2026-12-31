@@ -1,7 +1,9 @@
-"""mlb_park_wall_heights: offline, from the USGS lidar returns in raw/mlb_park_outlines/walls.parquet, held to the
-acceptance rule in sdv_reference/parks/_mlb_walls.py."""
+"""MLB wall heights from lidar: a study that failed its own acceptance rule (sdv_reference/parks/_mlb_walls.py), so no
+heights are kept. The fixture is the wall returns of three real surveys: Fenway Park 2013, PNC Park 2020 and Citizens
+Bank Park 2015. The full check needs review/mlb_park_wall_heights/walls.parquet, which `_mlb_lidar --walls` writes."""
 
 from functools import cache
+from pathlib import Path
 
 import numpy as np
 import polars as pl
@@ -10,8 +12,7 @@ import pytest
 from sdv_reference.parks import _mlb_outlines as outlines
 from sdv_reference.parks import _mlb_walls as walls
 
-pytestmark = pytest.mark.skipif(not (outlines.RAW / "walls.parquet").exists(), reason="not measured yet")
-
+FIXTURE = Path(__file__).parent / "fixtures" / "mlb_park_walls.parquet"
 MLB = "https://www.mlb.com/"
 PILOT = {3, 22}
 # Heights the clubs and the league state on mlb.com, used only here, as a check. Each is (survey season, from bearing, to
@@ -80,14 +81,14 @@ STATED = {
 
 
 @cache
-def measured():
-    return walls.measure()
+def measured(file=FIXTURE):
+    return walls.measure(pl.read_parquet(file))
 
 
-def errors():
+def errors(file=FIXTURE):
     """Every stated stretch of every survey of its season: (venue, survey, from, to, error, share with a height)."""
     out = []
-    for s in measured().iter_rows(named=True):
+    for s in measured(file).iter_rows(named=True):
         for season, lo, hi, low, high, _ in STATED.get(s["venue_id"], []):
             if season == s["season"]:
                 part = np.array(s["height"])[(outlines.BEARINGS >= lo) & (outlines.BEARINGS <= hi)]
@@ -98,6 +99,49 @@ def errors():
     return out
 
 
-def test_heights_match_the_stated_ones():
-    held_out = np.abs([e[4] for e in errors() if e[0] not in PILOT])
-    assert np.median(held_out) <= 1 and (held_out <= walls.MAX_ERROR_FT).mean() >= 0.9
+def heights(venue):
+    return np.array(measured().row(by_predicate=pl.col("venue_id") == venue, named=True)["height"])
+
+
+def test_stated_stretches():
+    """Fenway and PNC read within a foot of what their clubs state, 3 to 37 ft. Citizens Bank Park reads two walls about
+    2 ft low, one of the misses that failed the rule."""
+    miss = {(e[0], e[2]): e[4] for e in errors()}
+    assert max(abs(e) for (venue, _), e in miss.items() if venue in (3, 31)) < 1
+    assert miss[2681, -42] == pytest.approx(-1.7, abs=0.1) and miss[2681, 20] == pytest.approx(-2.25, abs=0.1)
+    assert abs(miss[2681, 0]) < 0.5
+
+
+def test_no_height_where_the_outline_is_drawn_across_a_gap_or_a_pole_stands():
+    for s in (
+        outlines.measure()
+        .join(measured().select("venue_id", "survey"), on=["venue_id", "survey"], how="semi")
+        .iter_rows(named=True)
+    ):
+        gap = np.array(s["returns"]) == 0
+        assert np.isnan(heights(s["venue_id"])[gap | (np.abs(outlines.BEARINGS) > walls.LINE_DEG)]).all()
+
+
+def test_no_height_where_a_taller_wall_stands_just_behind(monkeypatch):
+    """Fenway's wall steps down from 37 ft to 17 at -9 to -10.5 degrees; without this null the step reads as 15 ft."""
+    step = (outlines.BEARINGS >= -10.5) & (outlines.BEARINGS <= -9)
+    assert np.isnan(heights(3)[step]).all()
+    monkeypatch.setattr(walls, "TALLER_SHARE", 2)
+    row = walls.measure(pl.read_parquet(FIXTURE)).row(by_predicate=pl.col("venue_id") == 3, named=True)
+    assert np.all((np.array(row["height"])[step] > 14) & (np.array(row["height"])[step] < 15.5))
+
+
+def test_a_direction_needs_several_returns_and_neighbours_that_agree():
+    """Fenway's own returns, thinned: one in ten leaves no direction with enough of them."""
+    w = pl.read_parquet(FIXTURE).filter(pl.col("venue_id") == 3)
+    full, thin = (walls.measure(x)["share"][0] for x in (w, w.gather_every(10)))
+    assert full > 0.6 and thin < 0.05
+
+
+@pytest.mark.skipif(not walls.WALLS.exists(), reason="needs the surveys: _mlb_lidar --walls")
+def test_the_method_fails_its_rule():
+    """The reason no heights are kept. When a better method passes, this fails: then turn it round and add a table."""
+    held_out = np.abs([e[4] for e in errors(walls.WALLS) if e[0] not in PILOT])
+    held_out = held_out[np.isfinite(held_out)]
+    assert np.median(held_out) <= 1  # 0.4 ft
+    assert (held_out <= walls.MAX_ERROR_FT).mean() < 0.9  # three in four

@@ -1,9 +1,10 @@
 """MLB outfield wall heights, measured in the same USGS lidar surveys as the outlines (_mlb_outlines.py).
 
-uv run python -m sdv_reference.parks._mlb_walls                        # offline: raw/ -> review/mlb_park_wall_heights/
-uv run --group lidar python -m sdv_reference.parks._mlb_lidar --walls  # network: re-measure walls.parquet (rare)
+uv run --group lidar python -m sdv_reference.parks._mlb_lidar --walls  # network -> review/mlb_park_wall_heights/
 
-Built for review only: nothing here is published (parks.mlb.write() does not call it).
+A study, and its answer was no: over the 15 parks checked, too many stretches miss the stated heights for the rule below
+(RUNBOOK.md, "Wall heights"). No heights are kept or published, and nothing calls this module but the command above and
+the tests.
 
 An aircraft's laser lands on a wall's top edge as well as on the track in front of it, so the wall's height is the level
 of the highest returns that several others support, within 2 ft of the traced face, above the track 3 to 15 ft in front.
@@ -30,14 +31,12 @@ sees the structure (Angel Stadium's right field: the line is at 8 ft on an 18 ft
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import numpy as np
 import polars as pl
 
 from sdv_reference.parks import _mlb_outlines as outlines
 
-NAME = "mlb_park_wall_heights"
+WALLS = outlines.ROOT / "review" / "mlb_park_wall_heights" / "walls.parquet"  # what --walls writes, git-ignored
 WALL_GAP_FT = (-2.0, 2.0)  # returns this close to the traced face can be the wall's top
 BEHIND_FT = 5.0  # and up to here are looked at for something taller standing behind
 MIN_TOP_FT = 2.0  # the lowest MLB wall is 3 ft
@@ -81,24 +80,11 @@ def tops(theta: np.ndarray, gap: np.ndarray, height: np.ndarray, seen: np.ndarra
     return np.where(lonely, np.nan, out), used
 
 
-SCHEMA: dict[str, pl.DataType] = {
-    "league": pl.Utf8,
-    "venue_id": pl.Int64,
-    "season": pl.Int32,
-    "bearing_deg": pl.Float64,
-    "wall_height_ft": pl.Float64,
-    "height_returns": pl.Int32,
-    "survey": pl.Utf8,
-    "surveyed_on": pl.Date,
-}
-KEYS = ["venue_id", "survey", "bearing_deg"]
-
-
-def measure() -> pl.DataFrame:
-    """One row per accepted outline survey: the height at each bearing and the share of bearings with one."""
-    walls = pl.read_parquet(outlines.RAW / "walls.parquet")
+def measure(walls: pl.DataFrame) -> pl.DataFrame:
+    """One row per accepted outline survey in `walls`: the height at each bearing and the share of bearings with one."""
     out = []
-    for s in outlines.measure().filter("ok").iter_rows(named=True):
+    traced = outlines.measure().filter("ok").join(walls, on=["venue_id", "survey"], how="semi")
+    for s in traced.sort("venue_id", "survey").iter_rows(named=True):
         w = walls.filter((pl.col("venue_id") == s["venue_id"]) & (pl.col("survey") == s["survey"]))
         height, used = tops(
             w["bearing_cdeg"].to_numpy() / 100,

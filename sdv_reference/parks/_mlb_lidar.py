@@ -13,9 +13,10 @@ raw/mlb_park_outlines/returns.parquet   returns 2.5-120 ft above the field, 230-
 raw/mlb_park_outlines/infields.parquet  mean laser brightness on a 2 ft grid over the infield
 raw/mlb_park_outlines/surveys.parquet   the fitted frame, and when the survey was flown
 
-With --walls, after the outlines are traced, it reads the accepted surveys again for the wall's top (_mlb_walls.py):
+With --walls, after the outlines are traced, it reads the accepted surveys again for the wall's top. That is a study whose
+heights did not pass (_mlb_walls.py), so its output is not committed:
 
-raw/mlb_park_outlines/walls.parquet     every return from 2 ft before to 5 ft behind the wall, height above the track
+review/mlb_park_wall_heights/walls.parquet  every return from 2 ft before to 5 ft behind the wall, height above the track
 
 The frame comes from the ground itself: grass and dirt reflect the laser differently, so the infield's regulation shapes
 (95 ft arc, 13 ft home circle, 9 ft mound, 90 ft grass square) are fitted to the brightness, and the direction is then
@@ -29,6 +30,7 @@ import io
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import numpy as np
 import polars as pl
@@ -48,7 +50,7 @@ from sdv_reference.parks._mlb_outlines import (
     poles,
     template_mask,
 )
-from sdv_reference.parks._mlb_walls import BEHIND_FT, MIN_TOP_FT, WALL_GAP_FT
+from sdv_reference.parks._mlb_walls import BEHIND_FT, MIN_TOP_FT, WALL_GAP_FT, WALLS
 
 SURVEYS = ROOT / "curated" / "mlb_park_surveys.csv"
 EPT = "https://s3-us-west-2.amazonaws.com/usgs-lidar-public"
@@ -387,9 +389,10 @@ def wall_returns(survey: dict, park: dict, measured: dict) -> pl.DataFrame:
     )
 
 
-def _merge(name: str, new: pl.DataFrame, listed: pl.DataFrame) -> None:
-    """Write raw/mlb_park_outlines/{name}.parquet, keeping the other surveys and dropping those no longer listed."""
-    f, keys = RAW / f"{name}.parquet", ["venue_id", "survey"]
+def _merge(f: Path, new: pl.DataFrame, listed: pl.DataFrame) -> None:
+    """Write one parquet file, keeping the other surveys in it and dropping those no longer listed."""
+    keys = ["venue_id", "survey"]
+    f.parent.mkdir(parents=True, exist_ok=True)
     if f.exists():
         old = pl.read_parquet(f).join(listed, on=keys, how="semi")
         new = pl.concat([old.join(new.select(keys).unique(), on=keys, how="anti"), new])
@@ -404,7 +407,6 @@ def main(args: list[str]) -> None:
     todo = pl.read_csv(SURVEYS, infer_schema_length=0)
     if only:
         todo = todo.filter(pl.col("venue_id").is_in(only))
-    RAW.mkdir(parents=True, exist_ok=True)
     listed = pl.read_csv(SURVEYS, infer_schema_length=0).select(pl.col("venue_id").cast(pl.Int32), "survey")
     if "--walls" in args:  # after the outlines: only surveys whose outline is good enough to say where the wall is
         good = {(r["venue_id"], r["survey"]): r for r in measure().filter("ok").iter_rows(named=True)}
@@ -412,7 +414,7 @@ def main(args: list[str]) -> None:
             if row := good.get((int(s["venue_id"]), s["survey"])):
                 found = wall_returns(s, park[row["venue_id"]], row)
                 print(row["venue_id"], row["survey"], found.height, flush=True)
-                _merge("walls", found, listed)
+                _merge(WALLS, found, listed)
         return
     for s in todo.iter_rows(named=True):
         row, returns, infield = reduce(s, park[int(s["venue_id"])])
@@ -422,7 +424,7 @@ def main(args: list[str]) -> None:
             ("returns", returns),
             ("infields", infield),
         ):
-            _merge(name, out, listed)
+            _merge(RAW / f"{name}.parquet", out, listed)
 
 
 if __name__ == "__main__":
