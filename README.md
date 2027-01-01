@@ -48,7 +48,7 @@ flowchart LR
 | MLB park dimensions (venue × season) | 2001–2026 | `mlb_parks` |
 | MLB outfield wall outlines (21 parks, by season window) | 2001–2026 | `mlb_parks` |
 | ESPN venues: location, elevation, time zone (one row per venue; NBA, WNBA, MBB, WBB, NFL, NHL, CFB) | 2001–2027 | `venues` |
-| NCAA school ↔ ESPN team, men's / women's college basketball | 2009-10–2025-26 | `mbb_crosswalk`, `wbb_crosswalk` |
+| NCAA school ↔ ESPN team, men's / women's college basketball | 2009-10–2026-27 | `mbb_crosswalk`, `wbb_crosswalk` |
 | ESPN team-season ↔ provider team ids (CFBD, Fox, Yahoo, CBS, 247Sports, On3), college football | 1869–2026 | `cfb_crosswalk` (`cfb_espn_team_crosswalk`) |
 | NCAA school ↔ ESPN team, D-I college baseball | 2010–2026 | `ncaa_baseball_crosswalk` |
 | NCAA school ↔ ESPN team, D-I college softball | 1982–2025 | `ncaa_softball_crosswalk` |

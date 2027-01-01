@@ -452,7 +452,7 @@ Invariants: every row of the NCAA team list is kept (never dropped); no duplicat
 is on at most one team per season; each school resolves to one ESPN id and each ESPN id to one school (the build fails
 otherwise). There is no fuzzy matching: a new name is resolved by `curated/ncaa_espn_aliases.csv` (each row verified by
 hand) or by its school's id from other seasons. Coverage ends where the NCAA team list does
-(`raw/{league}_crosswalk/ncaa_teamids.csv.gz`, from sdv-py's bundled `ncaa_teamids_{league}.csv`): 2009-10 to 2025-26.
+(`raw/{league}_crosswalk/ncaa_teamids.csv.gz`, from sdv-py's bundled `ncaa_teamids_{league}.csv`): 2009-10 to 2026-27.
 
 # Contract: the ESPN team-season crosswalk for college football (tag `cfb_crosswalk`)
 

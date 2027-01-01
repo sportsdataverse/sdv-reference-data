@@ -1,5 +1,6 @@
 """NCAA <-> ESPN basketball crosswalk: offline, from raw/{mbb,wbb}_crosswalk + curated/ + the groups build."""
 
+import gzip
 from functools import cache
 from pathlib import Path
 
@@ -46,6 +47,22 @@ def test_one_espn_id_per_school():
         .height
         == 0
     )
+
+
+def test_org_id_falls_back_to_the_season_stats_page(tmp_path):
+    """A team listed after its season's schedule crawl has no schedule page; an empty saved file counts as none."""
+    html = (Path(__file__).parent / "fixtures/ncaa_org_pages/611189_season_to_date_stats.html").read_bytes()
+    assert xw._org_id(tmp_path, "wbb", "2025-26", "611189") is None
+    page = tmp_path / "wbb/pages/stats.ncaa.org/teams/611189/season_to_date_stats.html.gz"
+    page.parent.mkdir(parents=True)
+    page.write_bytes(b"")
+    assert xw._org_id(tmp_path, "wbb", "2025-26", "611189") is None
+    page.write_bytes(gzip.compress(html))
+    assert xw._org_id(tmp_path, "wbb", "2025-26", "611189") == "470"
+    schedule = tmp_path / "wbb/schedules/html/2026/611189.html"
+    schedule.parent.mkdir(parents=True)
+    schedule.write_bytes(html.replace(b"/WBB/470", b"/WBB/471"))
+    assert xw._org_id(tmp_path, "wbb", "2025-26", "611189") == "471"
 
 
 def test_org_fix_applied():

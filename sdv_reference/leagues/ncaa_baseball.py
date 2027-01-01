@@ -420,6 +420,8 @@ def assemble(
     ga = ga.filter(
         pl.col("value").is_not_null() & pl.col("group_id").is_in(present)
     ).unique(maintain_order=True)
+    # a full sort, as in cfb.py: the source frames come out of group_by in no fixed order
+    ga = ga.sort("group_id", "source", "source_id", "name_kind", "valid_from", "valid_to", "value")
     return {
         "groups": groups,
         "group_seasons": gs,
